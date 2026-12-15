@@ -72,4 +72,11 @@ package luna_pkg;
     WB_LSU,
     WB_PC4
   } wb_sel_e;
+
+  typedef enum logic [1:0] {
+    HTRANS_IDLE   = 2'b00,
+    HTRANS_BUSY   = 2'b01,
+    HTRANS_NONSEQ = 2'b10,
+    HTRANS_SEQ    = 2'b11
+  } ahb_trans_e;
 endpackage
