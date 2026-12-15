@@ -12,7 +12,7 @@ lint:
 test:
 	@set -e; for t in $(TESTS); do \
 		mkdir -p build/$$t; \
-		verilator --cc --exe --build -j 0 --sv -Wall $(LINT_CONFIG) \
+		verilator --cc --exe --build --trace -j 0 --sv -Wall $(LINT_CONFIG) \
 			--top-module luna_$$t --Mdir build/$$t -f $(FILE_LIST) verif/unit/tb_$$t.cpp; \
 		./build/$$t/Vluna_$$t; \
 	done
