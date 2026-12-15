@@ -2,3 +2,4 @@ rtl/pkg/luna_pkg.sv
 rtl/core/luna_alu.sv
 rtl/core/luna_regfile.sv
 rtl/core/luna_decoder.sv
+rtl/core/luna_branch.sv
