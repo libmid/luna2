@@ -1,1 +1,1 @@
-# Luna2 RISCV32E Core IP
+# Luna2 RV32E Core IP

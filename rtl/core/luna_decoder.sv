@@ -1,14 +1,14 @@
 module luna_decoder
   import luna_pkg::*;
 (
-  input  logic [XLEN-1:0] instr,
-  output opcode_e         opcode,
-  output logic [3:0]      rd_addr,
-  output logic [3:0]      rs1_addr,
-  output logic [3:0]      rs2_addr,
-  output logic [2:0]      funct3,
-  output logic [6:0]      funct7,
-  output logic            illegal
+    input  logic    [XLEN-1:0] instr,
+    output opcode_e            opcode,
+    output logic    [     3:0] rd_addr,
+    output logic    [     3:0] rs1_addr,
+    output logic    [     3:0] rs2_addr,
+    output logic    [     2:0] funct3,
+    output logic    [     6:0] funct7,
+    output logic               illegal
 );
   logic use_rd;
   logic use_rs1;
@@ -46,7 +46,7 @@ module luna_decoder
         use_rs1 = 1'b1;
         use_rs2 = 1'b1;
       end
-      OP_MISC_MEM: begin
+      OP_FENCE: begin
         op_illegal = (funct3 != 3'b000);
       end
       OP_SYSTEM: begin
