@@ -13,6 +13,10 @@ module luna_decoder
     output alu_op_e               alu_op,
     output alu_src_a_e            alu_src_a,
     output alu_src_b_e            alu_src_b,
+    output br_op_e                br_op,
+    output logic                  is_branch,
+    output logic                  is_jump,
+    output logic                  is_jalr,
     output logic                  illegal
 );
   logic use_rd;
@@ -37,6 +41,10 @@ module luna_decoder
     alu_op     = ALU_ADD;
     alu_src_a  = ALU_A_RS1;
     alu_src_b  = ALU_B_IMM;
+    br_op      = BR_NONE;
+    is_branch  = 1'b0;
+    is_jump    = 1'b0;
+    is_jalr    = 1'b0;
 
     case (opcode)
       OP_LUI: begin
@@ -56,8 +64,19 @@ module luna_decoder
         imm_type  = IMM_J;
         alu_src_a = ALU_A_PC;
         alu_src_b = ALU_B_IMM;
+        is_jump   = 1'b1;
       end
-      OP_JALR, OP_LOAD: begin
+      OP_JALR: begin
+        use_rd     = 1'b1;
+        use_rs1    = 1'b1;
+        imm_type   = IMM_I;
+        alu_src_a  = ALU_A_RS1;
+        alu_src_b  = ALU_B_IMM;
+        is_jump    = 1'b1;
+        is_jalr    = 1'b1;
+        op_illegal = (funct3 != 3'b000);
+      end
+      OP_LOAD: begin
         use_rd    = 1'b1;
         use_rs1   = 1'b1;
         imm_type  = IMM_I;
@@ -70,6 +89,16 @@ module luna_decoder
         imm_type  = IMM_B;
         alu_src_a = ALU_A_PC;
         alu_src_b = ALU_B_IMM;
+        is_branch = 1'b1;
+        case (funct3)
+          3'b000:  br_op = BR_EQ;
+          3'b001:  br_op = BR_NE;
+          3'b100:  br_op = BR_LT;
+          3'b101:  br_op = BR_GE;
+          3'b110:  br_op = BR_LTU;
+          3'b111:  br_op = BR_GEU;
+          default: op_illegal = 1'b1;
+        endcase
       end
       OP_STORE: begin
         use_rs1   = 1'b1;

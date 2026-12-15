@@ -22,6 +22,10 @@ static bool expected_illegal(uint32_t instr) {
     use_rd = true;
     break;
   case 0x67:
+    use_rd = true;
+    use_rs1 = true;
+    op_illegal = (funct3 != 0);
+    break;
   case 0x03:
     use_rd = true;
     use_rs1 = true;
@@ -36,6 +40,10 @@ static bool expected_illegal(uint32_t instr) {
     }
     break;
   case 0x63:
+    use_rs1 = true;
+    use_rs2 = true;
+    op_illegal = (funct3 == 2 || funct3 == 3);
+    break;
   case 0x23:
     use_rs1 = true;
     use_rs2 = true;
@@ -192,6 +200,30 @@ static uint8_t expected_alu_src_b(uint32_t instr) {
   return (opcode == 0x33) ? 0 : 1;
 }
 
+static uint8_t expected_br_op(uint32_t instr) {
+  uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
+  uint8_t funct3 = static_cast<uint8_t>((instr >> 12) & 0x7u);
+  if (opcode != 0x63) {
+    return 0;
+  }
+  switch (funct3) {
+  case 0:
+    return 1;
+  case 1:
+    return 2;
+  case 4:
+    return 3;
+  case 5:
+    return 4;
+  case 6:
+    return 5;
+  case 7:
+    return 6;
+  default:
+    return 0;
+  }
+}
+
 static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
                   uint32_t instr) {
   dut->instr = instr;
@@ -209,6 +241,10 @@ static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
   uint8_t exp_alu_op = expected_alu_op(instr);
   uint8_t exp_alu_src_a = expected_alu_src_a(instr);
   uint8_t exp_alu_src_b = expected_alu_src_b(instr);
+  uint8_t exp_br_op = expected_br_op(instr);
+  uint8_t exp_is_branch = (exp_opcode == 0x63) ? 1u : 0u;
+  uint8_t exp_is_jump = (exp_opcode == 0x6f || exp_opcode == 0x67) ? 1u : 0u;
+  uint8_t exp_is_jalr = (exp_opcode == 0x67) ? 1u : 0u;
   uint8_t exp_illegal = expected_illegal(instr) ? 1u : 0u;
 
   if (dut->opcode != exp_opcode || dut->rd_addr != exp_rd ||
@@ -218,12 +254,14 @@ static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
       dut->illegal != exp_illegal ||
       (!exp_illegal &&
        (dut->alu_op != exp_alu_op || dut->alu_src_a != exp_alu_src_a ||
-        dut->alu_src_b != exp_alu_src_b))) {
+        dut->alu_src_b != exp_alu_src_b || dut->br_op != exp_br_op ||
+        dut->is_branch != exp_is_branch || dut->is_jump != exp_is_jump ||
+        dut->is_jalr != exp_is_jalr))) {
     std::fprintf(stderr,
-                 "[FAIL] instr=0x%08x ill=%u(exp %u) alu_op=%u(exp %u) "
-                 "src_a=%u(exp %u) src_b=%u(exp %u)\n",
-                 instr, dut->illegal, exp_illegal, dut->alu_op, exp_alu_op,
-                 dut->alu_src_a, exp_alu_src_a, dut->alu_src_b, exp_alu_src_b);
+                 "[FAIL] instr=0x%08x ill=%u(exp %u) br=%u(exp %u) "
+                 "is_br=%u jmp=%u jalr=%u\n",
+                 instr, dut->illegal, exp_illegal, dut->br_op, exp_br_op,
+                 dut->is_branch, dut->is_jump, dut->is_jalr);
     trace->close();
     delete trace;
     std::exit(1);
@@ -239,6 +277,7 @@ int main(int argc, char **argv) {
   trace->open("build/decoder/decoder.vcd");
   uint64_t sim_time = 0;
 
+  // TODO: This is getting out of hand. Think of something better.
   const uint32_t directed[] = {
       0x123450b7u, 0x89abc117u, 0x010001efu, 0x004100e7u, 0x00208463u,
       0x00812183u, 0x00312223u, 0x00510113u, 0x403100b3u, 0x0ff0000fu,
@@ -251,7 +290,8 @@ int main(int argc, char **argv) {
       0x00f16113u, 0x00f17113u, 0x00411113u, 0x00415113u, 0x40415113u,
       0x40411113u, 0x02415113u, 0x003100b3u, 0x003110b3u, 0x003120b3u,
       0x003130b3u, 0x003140b3u, 0x003150b3u, 0x403150b3u, 0x003160b3u,
-      0x003170b3u, 0x023100b3u,
+      0x003170b3u, 0x023100b3u, 0x00209463u, 0x0020c463u, 0x0020d463u,
+      0x0020e463u, 0x0020f463u, 0x0020a463u, 0x0020b463u, 0x004110e7u,
   };
 
   for (uint32_t instr : directed) {
