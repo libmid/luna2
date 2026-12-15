@@ -36,4 +36,15 @@ package luna_pkg;
     IMM_U,
     IMM_J
   } imm_type_e;
+
+  typedef enum logic [1:0] {
+    ALU_A_RS1,
+    ALU_A_PC,
+    ALU_A_ZERO
+  } alu_src_a_e;
+
+  typedef enum logic {
+    ALU_B_RS2,
+    ALU_B_IMM
+  } alu_src_b_e;
 endpackage

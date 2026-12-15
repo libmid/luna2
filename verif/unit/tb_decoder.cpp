@@ -9,6 +9,7 @@
 static bool expected_illegal(uint32_t instr) {
   uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
   uint8_t funct3 = static_cast<uint8_t>((instr >> 12) & 0x7u);
+  uint8_t funct7 = static_cast<uint8_t>((instr >> 25) & 0x7fu);
   bool use_rd = false;
   bool use_rs1 = false;
   bool use_rs2 = false;
@@ -22,9 +23,17 @@ static bool expected_illegal(uint32_t instr) {
     break;
   case 0x67:
   case 0x03:
+    use_rd = true;
+    use_rs1 = true;
+    break;
   case 0x13:
     use_rd = true;
     use_rs1 = true;
+    if (funct3 == 1) {
+      op_illegal = (funct7 != 0x00u);
+    } else if (funct3 == 5) {
+      op_illegal = (funct7 != 0x00u && funct7 != 0x20u);
+    }
     break;
   case 0x63:
   case 0x23:
@@ -35,6 +44,11 @@ static bool expected_illegal(uint32_t instr) {
     use_rd = true;
     use_rs1 = true;
     use_rs2 = true;
+    if (funct3 == 0 || funct3 == 5) {
+      op_illegal = (funct7 != 0x00u && funct7 != 0x20u);
+    } else {
+      op_illegal = (funct7 != 0x00u);
+    }
     break;
   case 0x0f:
     op_illegal = (funct3 != 0);
@@ -87,8 +101,7 @@ static uint32_t expected_imm(uint32_t instr, uint8_t imm_type) {
     return imm;
   }
   case 3: {
-    uint32_t imm = (((instr >> 31) & 1u) << 12) |
-                   (((instr >> 7) & 1u) << 11) |
+    uint32_t imm = (((instr >> 31) & 1u) << 12) | (((instr >> 7) & 1u) << 11) |
                    (((instr >> 25) & 0x3fu) << 5) |
                    (((instr >> 8) & 0xfu) << 1);
     if (instr & 0x80000000u) {
@@ -99,10 +112,9 @@ static uint32_t expected_imm(uint32_t instr, uint8_t imm_type) {
   case 4:
     return instr & 0xfffff000u;
   case 5: {
-    uint32_t imm = (((instr >> 31) & 1u) << 20) |
-                   (((instr >> 12) & 0xffu) << 12) |
-                   (((instr >> 20) & 1u) << 11) |
-                   (((instr >> 21) & 0x3ffu) << 1);
+    uint32_t imm =
+        (((instr >> 31) & 1u) << 20) | (((instr >> 12) & 0xffu) << 12) |
+        (((instr >> 20) & 1u) << 11) | (((instr >> 21) & 0x3ffu) << 1);
     if (instr & 0x80000000u) {
       imm |= 0xffe00000u;
     }
@@ -111,6 +123,73 @@ static uint32_t expected_imm(uint32_t instr, uint8_t imm_type) {
   default:
     return 0u;
   }
+}
+
+static uint8_t expected_alu_op(uint32_t instr) {
+  uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
+  uint8_t funct3 = static_cast<uint8_t>((instr >> 12) & 0x7u);
+  uint8_t funct7 = static_cast<uint8_t>((instr >> 25) & 0x7fu);
+  if (opcode == 0x13) {
+    switch (funct3) {
+    case 0:
+      return 0;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    case 3:
+      return 4;
+    case 4:
+      return 5;
+    case 5:
+      return (funct7 == 0x20u) ? 7 : 6;
+    case 6:
+      return 8;
+    case 7:
+      return 9;
+    default:
+      return 0;
+    }
+  }
+  if (opcode == 0x33) {
+    switch (funct3) {
+    case 0:
+      return (funct7 == 0x20u) ? 1 : 0;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    case 3:
+      return 4;
+    case 4:
+      return 5;
+    case 5:
+      return (funct7 == 0x20u) ? 7 : 6;
+    case 6:
+      return 8;
+    case 7:
+      return 9;
+    default:
+      return 0;
+    }
+  }
+  return 0;
+}
+
+static uint8_t expected_alu_src_a(uint32_t instr) {
+  uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
+  if (opcode == 0x37) {
+    return 2;
+  }
+  if (opcode == 0x17 || opcode == 0x6f || opcode == 0x63) {
+    return 1;
+  }
+  return 0;
+}
+
+static uint8_t expected_alu_src_b(uint32_t instr) {
+  uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
+  return (opcode == 0x33) ? 0 : 1;
 }
 
 static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
@@ -127,19 +206,24 @@ static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
   uint8_t exp_funct7 = static_cast<uint8_t>((instr >> 25) & 0x7fu);
   uint8_t exp_imm_type = expected_imm_type(instr);
   uint32_t exp_imm = expected_imm(instr, exp_imm_type);
+  uint8_t exp_alu_op = expected_alu_op(instr);
+  uint8_t exp_alu_src_a = expected_alu_src_a(instr);
+  uint8_t exp_alu_src_b = expected_alu_src_b(instr);
   uint8_t exp_illegal = expected_illegal(instr) ? 1u : 0u;
 
   if (dut->opcode != exp_opcode || dut->rd_addr != exp_rd ||
       dut->rs1_addr != exp_rs1 || dut->rs2_addr != exp_rs2 ||
       dut->funct3 != exp_funct3 || dut->funct7 != exp_funct7 ||
       dut->imm_type != exp_imm_type || dut->imm != exp_imm ||
-      dut->illegal != exp_illegal) {
-    std::fprintf(
-        stderr,
-        "[FAIL] instr=0x%08x ill=%u(exp %u) op=0x%02x rd=%u rs1=%u rs2=%u imm_t=%u(exp %u) imm=0x%08x(exp 0x%08x)\n",
-        instr, dut->illegal, exp_illegal, dut->opcode, dut->rd_addr,
-        dut->rs1_addr, dut->rs2_addr, dut->imm_type, exp_imm_type, dut->imm,
-        exp_imm);
+      dut->illegal != exp_illegal ||
+      (!exp_illegal &&
+       (dut->alu_op != exp_alu_op || dut->alu_src_a != exp_alu_src_a ||
+        dut->alu_src_b != exp_alu_src_b))) {
+    std::fprintf(stderr,
+                 "[FAIL] instr=0x%08x ill=%u(exp %u) alu_op=%u(exp %u) "
+                 "src_a=%u(exp %u) src_b=%u(exp %u)\n",
+                 instr, dut->illegal, exp_illegal, dut->alu_op, exp_alu_op,
+                 dut->alu_src_a, exp_alu_src_a, dut->alu_src_b, exp_alu_src_b);
     trace->close();
     delete trace;
     std::exit(1);
@@ -163,7 +247,11 @@ int main(int argc, char **argv) {
       0x00080063u, 0x01000063u, 0x00080023u, 0x01000023u, 0x000800b3u,
       0x010000b3u, 0x000008b3u, 0x0000100fu, 0x00200073u, 0x00000000u,
       0xffffffffu, 0x55555555u, 0xfff10113u, 0xfe312fa3u, 0xfe208ee3u,
-      0x800000b7u, 0xffdff0efu,
+      0x800000b7u, 0xffdff0efu, 0x00112113u, 0x00113113u, 0x00f14113u,
+      0x00f16113u, 0x00f17113u, 0x00411113u, 0x00415113u, 0x40415113u,
+      0x40411113u, 0x02415113u, 0x003100b3u, 0x003110b3u, 0x003120b3u,
+      0x003130b3u, 0x003140b3u, 0x003150b3u, 0x403150b3u, 0x003160b3u,
+      0x003170b3u, 0x023100b3u,
   };
 
   for (uint32_t instr : directed) {

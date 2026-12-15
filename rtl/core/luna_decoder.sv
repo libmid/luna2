@@ -1,16 +1,19 @@
 module luna_decoder
   import luna_pkg::*;
 (
-    input  logic    [XLEN-1:0] instr,
-    output opcode_e            opcode,
-    output logic    [     3:0] rd_addr,
-    output logic    [     3:0] rs1_addr,
-    output logic    [     3:0] rs2_addr,
-    output logic    [     2:0] funct3,
-    output logic    [     6:0] funct7,
-    output imm_type_e          imm_type,
-    output logic    [XLEN-1:0] imm,
-    output logic               illegal
+    input  logic       [XLEN-1:0] instr,
+    output opcode_e               opcode,
+    output logic       [     3:0] rd_addr,
+    output logic       [     3:0] rs1_addr,
+    output logic       [     3:0] rs2_addr,
+    output logic       [     2:0] funct3,
+    output logic       [     6:0] funct7,
+    output imm_type_e             imm_type,
+    output logic       [XLEN-1:0] imm,
+    output alu_op_e               alu_op,
+    output alu_src_a_e            alu_src_a,
+    output alu_src_b_e            alu_src_b,
+    output logic                  illegal
 );
   logic use_rd;
   logic use_rs1;
@@ -31,35 +34,130 @@ module luna_decoder
     use_rs2    = 1'b0;
     op_illegal = 1'b0;
     imm_type   = IMM_NONE;
+    alu_op     = ALU_ADD;
+    alu_src_a  = ALU_A_RS1;
+    alu_src_b  = ALU_B_IMM;
 
     case (opcode)
-      OP_LUI, OP_AUIPC: begin
-        use_rd   = 1'b1;
-        imm_type = IMM_U;
+      OP_LUI: begin
+        use_rd    = 1'b1;
+        imm_type  = IMM_U;
+        alu_src_a = ALU_A_ZERO;
+        alu_src_b = ALU_B_IMM;
+      end
+      OP_AUIPC: begin
+        use_rd    = 1'b1;
+        imm_type  = IMM_U;
+        alu_src_a = ALU_A_PC;
+        alu_src_b = ALU_B_IMM;
       end
       OP_JAL: begin
-        use_rd   = 1'b1;
-        imm_type = IMM_J;
+        use_rd    = 1'b1;
+        imm_type  = IMM_J;
+        alu_src_a = ALU_A_PC;
+        alu_src_b = ALU_B_IMM;
       end
-      OP_JALR, OP_LOAD, OP_IMM: begin
-        use_rd   = 1'b1;
-        use_rs1  = 1'b1;
-        imm_type = IMM_I;
+      OP_JALR, OP_LOAD: begin
+        use_rd    = 1'b1;
+        use_rs1   = 1'b1;
+        imm_type  = IMM_I;
+        alu_src_a = ALU_A_RS1;
+        alu_src_b = ALU_B_IMM;
       end
       OP_BRANCH: begin
-        use_rs1  = 1'b1;
-        use_rs2  = 1'b1;
-        imm_type = IMM_B;
+        use_rs1   = 1'b1;
+        use_rs2   = 1'b1;
+        imm_type  = IMM_B;
+        alu_src_a = ALU_A_PC;
+        alu_src_b = ALU_B_IMM;
       end
       OP_STORE: begin
-        use_rs1  = 1'b1;
-        use_rs2  = 1'b1;
-        imm_type = IMM_S;
+        use_rs1   = 1'b1;
+        use_rs2   = 1'b1;
+        imm_type  = IMM_S;
+        alu_src_a = ALU_A_RS1;
+        alu_src_b = ALU_B_IMM;
+      end
+      OP_IMM: begin
+        use_rd    = 1'b1;
+        use_rs1   = 1'b1;
+        imm_type  = IMM_I;
+        alu_src_a = ALU_A_RS1;
+        alu_src_b = ALU_B_IMM;
+        case (funct3)
+          3'b000:  alu_op = ALU_ADD;
+          3'b010:  alu_op = ALU_SLT;
+          3'b011:  alu_op = ALU_SLTU;
+          3'b100:  alu_op = ALU_XOR;
+          3'b110:  alu_op = ALU_OR;
+          3'b111:  alu_op = ALU_AND;
+          3'b001: begin
+            alu_op     = ALU_SLL;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          3'b101: begin
+            if (funct7 == 7'b0000000) begin
+              alu_op = ALU_SRL;
+            end else if (funct7 == 7'b0100000) begin
+              alu_op = ALU_SRA;
+            end else begin
+              op_illegal = 1'b1;
+            end
+          end
+          default: op_illegal = 1'b1;
+        endcase
       end
       OP_REG: begin
-        use_rd  = 1'b1;
-        use_rs1 = 1'b1;
-        use_rs2 = 1'b1;
+        use_rd    = 1'b1;
+        use_rs1   = 1'b1;
+        use_rs2   = 1'b1;
+        alu_src_a = ALU_A_RS1;
+        alu_src_b = ALU_B_RS2;
+        case (funct3)
+          3'b000: begin
+            if (funct7 == 7'b0000000) begin
+              alu_op = ALU_ADD;
+            end else if (funct7 == 7'b0100000) begin
+              alu_op = ALU_SUB;
+            end else begin
+              op_illegal = 1'b1;
+            end
+          end
+          3'b001: begin
+            alu_op     = ALU_SLL;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          3'b010: begin
+            alu_op     = ALU_SLT;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          3'b011: begin
+            alu_op     = ALU_SLTU;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          3'b100: begin
+            alu_op     = ALU_XOR;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          3'b101: begin
+            if (funct7 == 7'b0000000) begin
+              alu_op = ALU_SRL;
+            end else if (funct7 == 7'b0100000) begin
+              alu_op = ALU_SRA;
+            end else begin
+              op_illegal = 1'b1;
+            end
+          end
+          3'b110: begin
+            alu_op     = ALU_OR;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          3'b111: begin
+            alu_op     = ALU_AND;
+            op_illegal = (funct7 != 7'b0000000);
+          end
+          default: op_illegal = 1'b1;
+        endcase
       end
       OP_FENCE: begin
         op_illegal = (funct3 != 3'b000);
