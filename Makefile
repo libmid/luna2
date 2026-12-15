@@ -1,7 +1,7 @@
 FILE_LIST := rtl/luna_core.f
 LINT_CONFIG := verif/lint/verilator.vlt
 BUILD_DIR := build obj_dir
-TESTS := alu regfile decoder
+TESTS := alu regfile decoder branch
 SRCS := $(shell cat $(FILE_LIST))
 
 .PHONY: lint test clean
