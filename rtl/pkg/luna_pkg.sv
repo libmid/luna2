@@ -27,4 +27,13 @@ package luna_pkg;
     OP_FENCE  = 7'b0001111,
     OP_SYSTEM = 7'b1110011
   } opcode_e;
+
+  typedef enum logic [2:0] {
+    IMM_NONE,
+    IMM_I,
+    IMM_S,
+    IMM_B,
+    IMM_U,
+    IMM_J
+  } imm_type_e;
 endpackage

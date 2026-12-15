@@ -8,6 +8,8 @@ module luna_decoder
     output logic    [     3:0] rs2_addr,
     output logic    [     2:0] funct3,
     output logic    [     6:0] funct7,
+    output imm_type_e          imm_type,
+    output logic    [XLEN-1:0] imm,
     output logic               illegal
 );
   logic use_rd;
@@ -28,18 +30,31 @@ module luna_decoder
     use_rs1    = 1'b0;
     use_rs2    = 1'b0;
     op_illegal = 1'b0;
+    imm_type   = IMM_NONE;
 
     case (opcode)
-      OP_LUI, OP_AUIPC, OP_JAL: begin
-        use_rd = 1'b1;
+      OP_LUI, OP_AUIPC: begin
+        use_rd   = 1'b1;
+        imm_type = IMM_U;
+      end
+      OP_JAL: begin
+        use_rd   = 1'b1;
+        imm_type = IMM_J;
       end
       OP_JALR, OP_LOAD, OP_IMM: begin
-        use_rd  = 1'b1;
-        use_rs1 = 1'b1;
+        use_rd   = 1'b1;
+        use_rs1  = 1'b1;
+        imm_type = IMM_I;
       end
-      OP_BRANCH, OP_STORE: begin
-        use_rs1 = 1'b1;
-        use_rs2 = 1'b1;
+      OP_BRANCH: begin
+        use_rs1  = 1'b1;
+        use_rs2  = 1'b1;
+        imm_type = IMM_B;
+      end
+      OP_STORE: begin
+        use_rs1  = 1'b1;
+        use_rs2  = 1'b1;
+        imm_type = IMM_S;
       end
       OP_REG: begin
         use_rd  = 1'b1;
@@ -59,5 +74,14 @@ module luna_decoder
 
     reg_illegal = (use_rd && instr[11]) || (use_rs1 && instr[19]) || (use_rs2 && instr[24]);
     illegal     = op_illegal || reg_illegal;
+
+    case (imm_type)
+      IMM_I:   imm = {{20{instr[31]}}, instr[31:20]};
+      IMM_S:   imm = {{20{instr[31]}}, instr[31:25], instr[11:7]};
+      IMM_B:   imm = {{19{instr[31]}}, instr[31], instr[7], instr[30:25], instr[11:8], 1'b0};
+      IMM_U:   imm = {instr[31:12], 12'b0};
+      IMM_J:   imm = {{11{instr[31]}}, instr[31], instr[19:12], instr[20], instr[30:21], 1'b0};
+      default: imm = '0;
+    endcase
   end
 endmodule
