@@ -29,6 +29,7 @@ static bool expected_illegal(uint32_t instr) {
   case 0x03:
     use_rd = true;
     use_rs1 = true;
+    op_illegal = (funct3 == 3 || funct3 == 6 || funct3 == 7);
     break;
   case 0x13:
     use_rd = true;
@@ -47,6 +48,7 @@ static bool expected_illegal(uint32_t instr) {
   case 0x23:
     use_rs1 = true;
     use_rs2 = true;
+    op_illegal = (funct3 > 2);
     break;
   case 0x33:
     use_rd = true;
@@ -224,6 +226,66 @@ static uint8_t expected_br_op(uint32_t instr) {
   }
 }
 
+static uint8_t expected_lsu_op(uint32_t instr) {
+  uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
+  uint8_t funct3 = static_cast<uint8_t>((instr >> 12) & 0x7u);
+  if (opcode == 0x03) {
+    switch (funct3) {
+    case 0:
+      return 1;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    case 4:
+      return 4;
+    case 5:
+      return 5;
+    default:
+      return 0;
+    }
+  }
+  if (opcode == 0x23) {
+    switch (funct3) {
+    case 0:
+      return 1;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    default:
+      return 0;
+    }
+  }
+  return 0;
+}
+
+static uint8_t expected_wb_sel(uint32_t instr) {
+  uint8_t opcode = static_cast<uint8_t>(instr & 0x7fu);
+  if (opcode == 0x03) {
+    return 1;
+  }
+  if (opcode == 0x6f || opcode == 0x67) {
+    return 2;
+  }
+  return 0;
+}
+
+static bool expected_use_rd(uint8_t opcode) {
+  switch (opcode) {
+  case 0x37:
+  case 0x17:
+  case 0x6f:
+  case 0x67:
+  case 0x03:
+  case 0x13:
+  case 0x33:
+    return true;
+  default:
+    return false;
+  }
+}
+
 static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
                   uint32_t instr) {
   dut->instr = instr;
@@ -245,23 +307,32 @@ static void check(Vluna_decoder *dut, VerilatedVcdC *trace, uint64_t &sim_time,
   uint8_t exp_is_branch = (exp_opcode == 0x63) ? 1u : 0u;
   uint8_t exp_is_jump = (exp_opcode == 0x6f || exp_opcode == 0x67) ? 1u : 0u;
   uint8_t exp_is_jalr = (exp_opcode == 0x67) ? 1u : 0u;
+  uint8_t exp_lsu_op = expected_lsu_op(instr);
+  uint8_t exp_wb_sel = expected_wb_sel(instr);
   uint8_t exp_illegal = expected_illegal(instr) ? 1u : 0u;
+  uint8_t exp_mem_read = (!exp_illegal && exp_opcode == 0x03) ? 1u : 0u;
+  uint8_t exp_mem_write = (!exp_illegal && exp_opcode == 0x23) ? 1u : 0u;
+  uint8_t exp_rf_wr_en =
+      (!exp_illegal && expected_use_rd(exp_opcode)) ? 1u : 0u;
 
   if (dut->opcode != exp_opcode || dut->rd_addr != exp_rd ||
       dut->rs1_addr != exp_rs1 || dut->rs2_addr != exp_rs2 ||
       dut->funct3 != exp_funct3 || dut->funct7 != exp_funct7 ||
       dut->imm_type != exp_imm_type || dut->imm != exp_imm ||
-      dut->illegal != exp_illegal ||
+      dut->illegal != exp_illegal || dut->rf_wr_en != exp_rf_wr_en ||
+      dut->mem_read != exp_mem_read || dut->mem_write != exp_mem_write ||
       (!exp_illegal &&
        (dut->alu_op != exp_alu_op || dut->alu_src_a != exp_alu_src_a ||
         dut->alu_src_b != exp_alu_src_b || dut->br_op != exp_br_op ||
         dut->is_branch != exp_is_branch || dut->is_jump != exp_is_jump ||
-        dut->is_jalr != exp_is_jalr))) {
+        dut->is_jalr != exp_is_jalr || dut->lsu_op != exp_lsu_op ||
+        dut->wb_sel != exp_wb_sel))) {
     std::fprintf(stderr,
-                 "[FAIL] instr=0x%08x ill=%u(exp %u) br=%u(exp %u) "
-                 "is_br=%u jmp=%u jalr=%u\n",
-                 instr, dut->illegal, exp_illegal, dut->br_op, exp_br_op,
-                 dut->is_branch, dut->is_jump, dut->is_jalr);
+                 "[FAIL] instr=0x%08x ill=%u(exp %u) rf_we=%u(exp %u) "
+                 "mr=%u(exp %u) mw=%u(exp %u) lsu=%u(exp %u) wb=%u(exp %u)\n",
+                 instr, dut->illegal, exp_illegal, dut->rf_wr_en, exp_rf_wr_en,
+                 dut->mem_read, exp_mem_read, dut->mem_write, exp_mem_write,
+                 dut->lsu_op, exp_lsu_op, dut->wb_sel, exp_wb_sel);
     trace->close();
     delete trace;
     std::exit(1);
@@ -292,6 +363,9 @@ int main(int argc, char **argv) {
       0x003130b3u, 0x003140b3u, 0x003150b3u, 0x403150b3u, 0x003160b3u,
       0x003170b3u, 0x023100b3u, 0x00209463u, 0x0020c463u, 0x0020d463u,
       0x0020e463u, 0x0020f463u, 0x0020a463u, 0x0020b463u, 0x004110e7u,
+      0x00810183u, 0x00811183u, 0x00814183u, 0x00815183u, 0x00813183u,
+      0x00816183u, 0x00817183u, 0x00310223u, 0x00311223u, 0x00313223u,
+      0x00314223u,
   };
 
   for (uint32_t instr : directed) {

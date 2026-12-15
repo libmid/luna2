@@ -17,6 +17,11 @@ module luna_decoder
     output logic                  is_branch,
     output logic                  is_jump,
     output logic                  is_jalr,
+    output lsu_op_e               lsu_op,
+    output logic                  mem_read,
+    output logic                  mem_write,
+    output wb_sel_e               wb_sel,
+    output logic                  rf_wr_en,
     output logic                  illegal
 );
   logic use_rd;
@@ -45,6 +50,11 @@ module luna_decoder
     is_branch  = 1'b0;
     is_jump    = 1'b0;
     is_jalr    = 1'b0;
+    lsu_op     = LSU_NONE;
+    mem_read   = 1'b0;
+    mem_write  = 1'b0;
+    wb_sel     = WB_ALU;
+    rf_wr_en   = 1'b0;
 
     case (opcode)
       OP_LUI: begin
@@ -65,6 +75,7 @@ module luna_decoder
         alu_src_a = ALU_A_PC;
         alu_src_b = ALU_B_IMM;
         is_jump   = 1'b1;
+        wb_sel    = WB_PC4;
       end
       OP_JALR: begin
         use_rd     = 1'b1;
@@ -74,6 +85,7 @@ module luna_decoder
         alu_src_b  = ALU_B_IMM;
         is_jump    = 1'b1;
         is_jalr    = 1'b1;
+        wb_sel     = WB_PC4;
         op_illegal = (funct3 != 3'b000);
       end
       OP_LOAD: begin
@@ -82,6 +94,16 @@ module luna_decoder
         imm_type  = IMM_I;
         alu_src_a = ALU_A_RS1;
         alu_src_b = ALU_B_IMM;
+        mem_read  = 1'b1;
+        wb_sel    = WB_LSU;
+        case (funct3)
+          3'b000:  lsu_op = LSU_BYTE;
+          3'b001:  lsu_op = LSU_HALF;
+          3'b010:  lsu_op = LSU_WORD;
+          3'b100:  lsu_op = LSU_BYTEU;
+          3'b101:  lsu_op = LSU_HALFU;
+          default: op_illegal = 1'b1;
+        endcase
       end
       OP_BRANCH: begin
         use_rs1   = 1'b1;
@@ -106,6 +128,13 @@ module luna_decoder
         imm_type  = IMM_S;
         alu_src_a = ALU_A_RS1;
         alu_src_b = ALU_B_IMM;
+        mem_write = 1'b1;
+        case (funct3)
+          3'b000:  lsu_op = LSU_BYTE;
+          3'b001:  lsu_op = LSU_HALF;
+          3'b010:  lsu_op = LSU_WORD;
+          default: op_illegal = 1'b1;
+        endcase
       end
       OP_IMM: begin
         use_rd    = 1'b1;
@@ -201,6 +230,11 @@ module luna_decoder
 
     reg_illegal = (use_rd && instr[11]) || (use_rs1 && instr[19]) || (use_rs2 && instr[24]);
     illegal     = op_illegal || reg_illegal;
+    rf_wr_en    = use_rd && !illegal;
+    if (illegal) begin
+      mem_read  = 1'b0;
+      mem_write = 1'b0;
+    end
 
     case (imm_type)
       IMM_I:   imm = {{20{instr[31]}}, instr[31:20]};

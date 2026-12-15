@@ -57,4 +57,19 @@ package luna_pkg;
     BR_LTU,
     BR_GEU
   } br_op_e;
+
+  typedef enum logic [2:0] {
+    LSU_NONE,
+    LSU_BYTE,
+    LSU_HALF,
+    LSU_WORD,
+    LSU_BYTEU,
+    LSU_HALFU
+  } lsu_op_e;
+
+  typedef enum logic [1:0] {
+    WB_ALU,
+    WB_LSU,
+    WB_PC4
+  } wb_sel_e;
 endpackage
