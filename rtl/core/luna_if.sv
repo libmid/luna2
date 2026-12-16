@@ -1,7 +1,7 @@
 module luna_if
   import luna_pkg::*;
 #(
-    parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
+    parameter logic [XLEN-1:0] RESET_PC
 ) (
     input  logic                  clk,
     input  logic                  rst_n,
