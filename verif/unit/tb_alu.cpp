@@ -1,9 +1,6 @@
 #include "Vluna_alu.h"
-#include "verilated.h"
-#include "verilated_vcd_c.h"
+#include "tb_sim.h"
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
 #include <random>
 
 static uint32_t ref(uint32_t a, uint32_t b, uint8_t op) {
@@ -34,32 +31,20 @@ static uint32_t ref(uint32_t a, uint32_t b, uint8_t op) {
   }
 }
 
-static void check(Vluna_alu *dut, VerilatedVcdC *trace, uint64_t &sim_time,
-                  uint32_t a, uint32_t b, uint8_t op) {
-  dut->a = a;
-  dut->b = b;
-  dut->op = op;
-  dut->eval();
-  trace->dump(sim_time++);
+static void check(Sim<Vluna_alu> &sim, uint32_t a, uint32_t b, uint8_t op) {
+  sim->a = a;
+  sim->b = b;
+  sim->op = op;
+  sim.eval_dump();
   uint32_t exp = ref(a, b, op);
-  if (dut->out != exp) {
-    std::fprintf(stderr,
-                 "[FAIL] op=%u a=0x%08x b=0x%08x got=0x%08x exp=0x%08x\n", op,
-                 a, b, dut->out, exp);
-    trace->close();
-    delete trace;
-    std::exit(1);
+  if (sim->out != exp) {
+    sim.fail("[FAIL] op=%u a=0x%08x b=0x%08x got=0x%08x exp=0x%08x", op, a, b,
+             sim->out, exp);
   }
 }
 
 int main(int argc, char **argv) {
-  Verilated::commandArgs(argc, argv);
-  Verilated::traceEverOn(true);
-  Vluna_alu *dut = new Vluna_alu;
-  VerilatedVcdC *trace = new VerilatedVcdC;
-  dut->trace(trace, 99);
-  trace->open("build/alu/alu.vcd");
-  uint64_t sim_time = 0;
+  Sim<Vluna_alu> sim(argc, argv, "build/alu/alu.vcd");
 
   const uint32_t v[] = {0x00000000u, 0x00000001u, 0xffffffffu, 0x7fffffffu,
                         0x80000000u, 0x55555555u, 0xaaaaaaaau, 0xffffffe0u,
@@ -68,7 +53,7 @@ int main(int argc, char **argv) {
   for (uint8_t op = 0; op < 16; op++) {
     for (uint32_t a : v) {
       for (uint32_t b : v) {
-        check(dut, trace, sim_time, a, b, op);
+        check(sim, a, b, op);
       }
     }
   }
@@ -80,11 +65,8 @@ int main(int argc, char **argv) {
     uint32_t a = rng();
     uint32_t b = rng();
     uint8_t op = static_cast<uint8_t>(rng() & 0xfu);
-    check(dut, trace, sim_time, a, b, op);
+    check(sim, a, b, op);
   }
 
-  trace->close();
-  delete trace;
-  delete dut;
   return 0;
 }
