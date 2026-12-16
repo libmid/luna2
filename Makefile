@@ -3,11 +3,17 @@ LINT_CONFIG := verif/lint/verilator.vlt
 BUILD_DIR := build obj_dir
 TESTS := alu regfile decoder branch ahb_if_master
 SRCS := $(shell cat $(FILE_LIST))
+CPP_SRCS := $(wildcard verif/common/*.h verif/unit/*.cpp)
 
-.PHONY: lint test clean
+.PHONY: lint fmt test sim clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
+
+fmt:
+	verible-verilog-format --inplace $(SRCS)
+	clang-format -i $(CPP_SRCS)
+	uv format
 
 test:
 	@set -e; for t in $(TESTS); do \
@@ -17,6 +23,9 @@ test:
 			--top-module luna_$$t --Mdir build/$$t -f $(FILE_LIST) verif/unit/tb_$$t.cpp; \
 		./build/$$t/Vluna_$$t; \
 	done
+
+sim:
+	uv run pytest -s verif/cocotb/test_core.py
 
 clean:
 	rm -rf $(BUILD_DIR)
