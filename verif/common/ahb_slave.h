@@ -20,9 +20,7 @@ struct AhbSlave {
     return (addr ^ 0xa5a50000u) + 0x13572468u;
   }
 
-  static bool default_err(uint32_t addr) {
-    return (addr & 0xffu) == 0xfcu;
-  }
+  static bool default_err(uint32_t addr) { return (addr & 0xffu) == 0xfcu; }
 
   void reset() {
     pending = false;
@@ -44,9 +42,10 @@ struct AhbSlave {
     }
     if (hsize != 2 || hburst != 0 || hprot != 2 || hwrite != 0 ||
         (htrans != 0 && htrans != 2)) {
-      std::snprintf(err_buf, err_len,
-                    "[FAIL] AHB5 attr mismatch size=%u burst=%u prot=%u wr=%u trans=%u",
-                    hsize, hburst, hprot, hwrite, htrans);
+      std::snprintf(
+          err_buf, err_len,
+          "[FAIL] AHB5 attr mismatch size=%u burst=%u prot=%u wr=%u trans=%u",
+          hsize, hburst, hprot, hwrite, htrans);
       return false;
     }
     if (prev_stalled && (htrans != prev_htrans || haddr != prev_haddr)) {

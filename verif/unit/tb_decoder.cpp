@@ -108,8 +108,7 @@ static uint32_t expected_imm(uint32_t instr, uint8_t imm_type) {
     return imm;
   }
   case 3: {
-    uint32_t imm = (((instr >> 31) & 1u) << 12) |
-                   (((instr >> 7) & 1u) << 11) |
+    uint32_t imm = (((instr >> 31) & 1u) << 12) | (((instr >> 7) & 1u) << 11) |
                    (((instr >> 25) & 0x3fu) << 5) |
                    (((instr >> 8) & 0xfu) << 1);
     if (instr & 0x80000000u) {
@@ -120,10 +119,9 @@ static uint32_t expected_imm(uint32_t instr, uint8_t imm_type) {
   case 4:
     return instr & 0xfffff000u;
   case 5: {
-    uint32_t imm = (((instr >> 31) & 1u) << 20) |
-                   (((instr >> 12) & 0xffu) << 12) |
-                   (((instr >> 20) & 1u) << 11) |
-                   (((instr >> 21) & 0x3ffu) << 1);
+    uint32_t imm =
+        (((instr >> 31) & 1u) << 20) | (((instr >> 12) & 0xffu) << 12) |
+        (((instr >> 20) & 1u) << 11) | (((instr >> 21) & 0x3ffu) << 1);
     if (instr & 0x80000000u) {
       imm |= 0xffe00000u;
     }
@@ -140,28 +138,46 @@ static uint8_t expected_alu_op(uint32_t instr) {
   uint8_t funct7 = static_cast<uint8_t>((instr >> 25) & 0x7fu);
   if (opcode == 0x13) {
     switch (funct3) {
-    case 0: return 0;
-    case 1: return 2;
-    case 2: return 3;
-    case 3: return 4;
-    case 4: return 5;
-    case 5: return (funct7 == 0x20u) ? 7 : 6;
-    case 6: return 8;
-    case 7: return 9;
-    default: return 0;
+    case 0:
+      return 0;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    case 3:
+      return 4;
+    case 4:
+      return 5;
+    case 5:
+      return (funct7 == 0x20u) ? 7 : 6;
+    case 6:
+      return 8;
+    case 7:
+      return 9;
+    default:
+      return 0;
     }
   }
   if (opcode == 0x33) {
     switch (funct3) {
-    case 0: return (funct7 == 0x20u) ? 1 : 0;
-    case 1: return 2;
-    case 2: return 3;
-    case 3: return 4;
-    case 4: return 5;
-    case 5: return (funct7 == 0x20u) ? 7 : 6;
-    case 6: return 8;
-    case 7: return 9;
-    default: return 0;
+    case 0:
+      return (funct7 == 0x20u) ? 1 : 0;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    case 3:
+      return 4;
+    case 4:
+      return 5;
+    case 5:
+      return (funct7 == 0x20u) ? 7 : 6;
+    case 6:
+      return 8;
+    case 7:
+      return 9;
+    default:
+      return 0;
     }
   }
   return 0;
@@ -190,13 +206,20 @@ static uint8_t expected_br_op(uint32_t instr) {
     return 0;
   }
   switch (funct3) {
-  case 0: return 1;
-  case 1: return 2;
-  case 4: return 3;
-  case 5: return 4;
-  case 6: return 5;
-  case 7: return 6;
-  default: return 0;
+  case 0:
+    return 1;
+  case 1:
+    return 2;
+  case 4:
+    return 3;
+  case 5:
+    return 4;
+  case 6:
+    return 5;
+  case 7:
+    return 6;
+  default:
+    return 0;
   }
 }
 
@@ -205,20 +228,30 @@ static uint8_t expected_lsu_op(uint32_t instr) {
   uint8_t funct3 = static_cast<uint8_t>((instr >> 12) & 0x7u);
   if (opcode == 0x03) {
     switch (funct3) {
-    case 0: return 1;
-    case 1: return 2;
-    case 2: return 3;
-    case 4: return 4;
-    case 5: return 5;
-    default: return 0;
+    case 0:
+      return 1;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    case 4:
+      return 4;
+    case 5:
+      return 5;
+    default:
+      return 0;
     }
   }
   if (opcode == 0x23) {
     switch (funct3) {
-    case 0: return 1;
-    case 1: return 2;
-    case 2: return 3;
-    default: return 0;
+    case 0:
+      return 1;
+    case 1:
+      return 2;
+    case 2:
+      return 3;
+    default:
+      return 0;
     }
   }
   return 0;
@@ -274,7 +307,8 @@ static void check(Sim<Vluna_decoder> &sim, uint32_t instr) {
   uint8_t exp_illegal = expected_illegal(instr) ? 1u : 0u;
   uint8_t exp_mem_read = (!exp_illegal && exp_opcode == 0x03) ? 1u : 0u;
   uint8_t exp_mem_write = (!exp_illegal && exp_opcode == 0x23) ? 1u : 0u;
-  uint8_t exp_rf_wr_en = (!exp_illegal && expected_use_rd(exp_opcode)) ? 1u : 0u;
+  uint8_t exp_rf_wr_en =
+      (!exp_illegal && expected_use_rd(exp_opcode)) ? 1u : 0u;
 
   if (sim->opcode != exp_opcode || sim->rd_addr != exp_rd ||
       sim->rs1_addr != exp_rs1 || sim->rs2_addr != exp_rs2 ||
