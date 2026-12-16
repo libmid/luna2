@@ -79,4 +79,11 @@ package luna_pkg;
     HTRANS_NONSEQ = 2'b10,
     HTRANS_SEQ    = 2'b11
   } ahb_trans_e;
+
+  typedef struct packed {
+    logic            valid;
+    logic [XLEN-1:0] pc;
+    logic [XLEN-1:0] instr;
+    logic            err;
+  } if_id_t;
 endpackage
