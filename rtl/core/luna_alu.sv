@@ -1,28 +1,28 @@
 module luna_alu
   import luna_pkg::*;
 (
-    input  logic    [XLEN-1:0] a,
-    input  logic    [XLEN-1:0] b,
-    input  alu_op_e            op,
-    output logic    [XLEN-1:0] out
+    input  logic    [XLEN-1:0] a_i,
+    input  logic    [XLEN-1:0] b_i,
+    input  alu_op_e            op_i,
+    output logic    [XLEN-1:0] out_o
 );
   logic [4:0] sh;
-  assign sh = b[4:0];
+  assign sh = b_i[4:0];
 
   always_comb begin
-    out = '0;
-    unique case (op)
-      ALU_ADD:  out = a + b;
-      ALU_SUB:  out = a - b;
-      ALU_SLL:  out = a << sh;
-      ALU_SLT:  out = {{(XLEN - 1) {1'b0}}, $signed(a) < $signed(b)};
-      ALU_SLTU: out = {{(XLEN - 1) {1'b0}}, a < b};
-      ALU_XOR:  out = a ^ b;
-      ALU_SRL:  out = a >> sh;
-      ALU_SRA:  out = $unsigned($signed(a) >>> sh);
-      ALU_OR:   out = a | b;
-      ALU_AND:  out = a & b;
-      default:  out = '0;
+    out_o = '0;
+    unique case (op_i)
+      ALU_ADD:  out_o = a_i + b_i;
+      ALU_SUB:  out_o = a_i - b_i;
+      ALU_SLL:  out_o = a_i << sh;
+      ALU_SLT:  out_o = {{(XLEN - 1) {1'b0}}, $signed(a_i) < $signed(b_i)};
+      ALU_SLTU: out_o = {{(XLEN - 1) {1'b0}}, a_i < b_i};
+      ALU_XOR:  out_o = a_i ^ b_i;
+      ALU_SRL:  out_o = a_i >> sh;
+      ALU_SRA:  out_o = $unsigned($signed(a_i) >>> sh);
+      ALU_OR:   out_o = a_i | b_i;
+      ALU_AND:  out_o = a_i & b_i;
+      default:  out_o = '0;
     endcase
   end
 endmodule

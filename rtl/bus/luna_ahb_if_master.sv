@@ -1,25 +1,25 @@
 module luna_ahb_if_master
   import luna_pkg::*;
 (
-    input  logic                  clk,
-    input  logic                  rst_n,
-    input  logic                  req_valid,
-    input  logic       [XLEN-1:0] req_addr,
-    output logic                  req_ready,
-    input  logic                  flush,
-    output logic                  resp_valid,
-    output logic       [XLEN-1:0] resp_data,
-    output logic                  resp_err,
-    input  logic                  resp_ready,
-    output logic       [XLEN-1:0] haddr,
-    output ahb_trans_e            htrans,
-    output logic       [     2:0] hsize,
-    output logic       [     2:0] hburst,
-    output logic       [     3:0] hprot,
-    output logic                  hwrite,
-    input  logic       [XLEN-1:0] hrdata,
-    input  logic                  hready,
-    input  logic                  hresp
+    input  logic                  clk_i,
+    input  logic                  rst_ni,
+    input  logic                  req_valid_i,
+    input  logic       [XLEN-1:0] req_addr_i,
+    output logic                  req_ready_o,
+    input  logic                  flush_i,
+    output logic                  resp_valid_o,
+    output logic       [XLEN-1:0] resp_data_o,
+    output logic                  resp_err_o,
+    input  logic                  resp_ready_i,
+    output logic       [XLEN-1:0] haddr_o,
+    output ahb_trans_e            htrans_o,
+    output logic       [     2:0] hsize_o,
+    output logic       [     2:0] hburst_o,
+    output logic       [     3:0] hprot_o,
+    output logic                  hwrite_o,
+    input  logic       [XLEN-1:0] hrdata_i,
+    input  logic                  hready_i,
+    input  logic                  hresp_i
 );
   logic       [XLEN-1:0] addr_q;
   ahb_trans_e            trans_q;
@@ -41,12 +41,12 @@ module luna_ahb_if_master
                     + {2'b0, (data_active_q && !data_kill_q)}
                     + {2'b0, ((trans_q == HTRANS_NONSEQ) && !addr_kill_q)};
 
-  assign req_ready = !flush && ((trans_q == HTRANS_IDLE) || hready) && (total_live < 3'd4);
-  assign push = !flush && hready && data_active_q && !data_kill_q;
-  assign pop = !flush && (fifo_cnt != 3'd0) && resp_ready;
+  assign req_ready_o = !flush_i && ((trans_q == HTRANS_IDLE) || hready_i) && (total_live < 3'd4);
+  assign push = !flush_i && hready_i && data_active_q && !data_kill_q;
+  assign pop = !flush_i && (fifo_cnt != 3'd0) && resp_ready_i;
 
-  always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) begin
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
       addr_q        <= '0;
       trans_q       <= HTRANS_IDLE;
       addr_kill_q   <= 1'b0;
@@ -59,11 +59,11 @@ module luna_ahb_if_master
         fifo_data[idx] <= '0;
         fifo_err[idx]  <= 1'b0;
       end
-    end else if (flush) begin
+    end else if (flush_i) begin
       rd_ptr   <= 2'd0;
       wr_ptr   <= 2'd0;
       fifo_cnt <= 3'd0;
-      if (hready) begin
+      if (hready_i) begin
         data_active_q <= (trans_q == HTRANS_NONSEQ);
         data_kill_q   <= (trans_q == HTRANS_NONSEQ);
         trans_q       <= HTRANS_IDLE;
@@ -74,8 +74,8 @@ module luna_ahb_if_master
       end
     end else begin
       if (push) begin
-        fifo_data[wr_ptr] <= hrdata;
-        fifo_err[wr_ptr]  <= hresp;
+        fifo_data[wr_ptr] <= hrdata_i;
+        fifo_err[wr_ptr]  <= hresp_i;
         wr_ptr            <= wr_ptr + 2'd1;
       end
       if (pop) begin
@@ -89,14 +89,14 @@ module luna_ahb_if_master
         default: fifo_cnt <= fifo_cnt;
       endcase
 
-      if (hready) begin
+      if (hready_i) begin
         data_active_q <= (trans_q == HTRANS_NONSEQ);
         data_kill_q   <= addr_kill_q;
       end
 
-      if ((trans_q == HTRANS_IDLE) || hready) begin
-        if (req_valid && req_ready) begin
-          addr_q      <= req_addr;
+      if ((trans_q == HTRANS_IDLE) || hready_i) begin
+        if (req_valid_i && req_ready_o) begin
+          addr_q      <= req_addr_i;
           trans_q     <= HTRANS_NONSEQ;
           addr_kill_q <= 1'b0;
         end else begin
@@ -107,13 +107,13 @@ module luna_ahb_if_master
     end
   end
 
-  assign haddr      = addr_q;
-  assign htrans     = trans_q;
-  assign hsize      = 3'b010;
-  assign hburst     = 3'b000;
-  assign hprot      = 4'b0010;
-  assign hwrite     = 1'b0;
-  assign resp_valid = (fifo_cnt != 3'd0);
-  assign resp_data  = fifo_data[rd_ptr];
-  assign resp_err   = fifo_err[rd_ptr];
+  assign haddr_o      = addr_q;
+  assign htrans_o     = trans_q;
+  assign hsize_o      = 3'b010;
+  assign hburst_o     = 3'b000;
+  assign hprot_o      = 4'b0010;
+  assign hwrite_o     = 1'b0;
+  assign resp_valid_o = (fifo_cnt != 3'd0);
+  assign resp_data_o  = fifo_data[rd_ptr];
+  assign resp_err_o   = fifo_err[rd_ptr];
 endmodule

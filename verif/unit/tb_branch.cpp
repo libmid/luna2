@@ -26,15 +26,15 @@ static bool expected_taken(uint32_t rs1_data, uint32_t rs2_data,
 
 static void check(Sim<Vluna_branch> &sim, uint32_t rs1_data, uint32_t rs2_data,
                   uint8_t br_op) {
-  sim->rs1_data = rs1_data;
-  sim->rs2_data = rs2_data;
-  sim->br_op = br_op;
+  sim->rs1_data_i = rs1_data;
+  sim->rs2_data_i = rs2_data;
+  sim->br_op_i = br_op;
   sim.eval_dump();
 
   uint8_t exp = expected_taken(rs1_data, rs2_data, br_op) ? 1u : 0u;
-  if (sim->taken != exp) {
+  if (sim->taken_o != exp) {
     sim.fail("[FAIL] op=%u rs1=0x%08x rs2=0x%08x got=%u exp=%u", br_op,
-             rs1_data, rs2_data, sim->taken, exp);
+             rs1_data, rs2_data, sim->taken_o, exp);
   }
 }
 

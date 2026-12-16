@@ -284,7 +284,7 @@ static bool expected_use_rd(uint8_t opcode) {
 }
 
 static void check(Sim<Vluna_decoder> &sim, uint32_t instr) {
-  sim->instr = instr;
+  sim->instr_i = instr;
   sim.eval_dump();
 
   uint8_t exp_opcode = static_cast<uint8_t>(instr & 0x7fu);
@@ -310,23 +310,23 @@ static void check(Sim<Vluna_decoder> &sim, uint32_t instr) {
   uint8_t exp_rf_wr_en =
       (!exp_illegal && expected_use_rd(exp_opcode)) ? 1u : 0u;
 
-  if (sim->opcode != exp_opcode || sim->rd_addr != exp_rd ||
-      sim->rs1_addr != exp_rs1 || sim->rs2_addr != exp_rs2 ||
-      sim->funct3 != exp_funct3 || sim->funct7 != exp_funct7 ||
-      sim->imm_type != exp_imm_type || sim->imm != exp_imm ||
-      sim->illegal != exp_illegal || sim->rf_wr_en != exp_rf_wr_en ||
-      sim->mem_read != exp_mem_read || sim->mem_write != exp_mem_write ||
+  if (sim->opcode_o != exp_opcode || sim->rd_addr_o != exp_rd ||
+      sim->rs1_addr_o != exp_rs1 || sim->rs2_addr_o != exp_rs2 ||
+      sim->funct3_o != exp_funct3 || sim->funct7_o != exp_funct7 ||
+      sim->imm_type_o != exp_imm_type || sim->imm_o != exp_imm ||
+      sim->illegal_o != exp_illegal || sim->rf_wr_en_o != exp_rf_wr_en ||
+      sim->mem_read_o != exp_mem_read || sim->mem_write_o != exp_mem_write ||
       (!exp_illegal &&
-       (sim->alu_op != exp_alu_op || sim->alu_src_a != exp_alu_src_a ||
-        sim->alu_src_b != exp_alu_src_b || sim->br_op != exp_br_op ||
-        sim->is_branch != exp_is_branch || sim->is_jump != exp_is_jump ||
-        sim->is_jalr != exp_is_jalr || sim->lsu_op != exp_lsu_op ||
-        sim->wb_sel != exp_wb_sel))) {
+       (sim->alu_op_o != exp_alu_op || sim->alu_src_a_o != exp_alu_src_a ||
+        sim->alu_src_b_o != exp_alu_src_b || sim->br_op_o != exp_br_op ||
+        sim->is_branch_o != exp_is_branch || sim->is_jump_o != exp_is_jump ||
+        sim->is_jalr_o != exp_is_jalr || sim->lsu_op_o != exp_lsu_op ||
+        sim->wb_sel_o != exp_wb_sel))) {
     sim.fail("[FAIL] instr=0x%08x ill=%u(exp %u) rf_we=%u(exp %u) "
              "mr=%u(exp %u) mw=%u(exp %u) lsu=%u(exp %u) wb=%u(exp %u)",
-             instr, sim->illegal, exp_illegal, sim->rf_wr_en, exp_rf_wr_en,
-             sim->mem_read, exp_mem_read, sim->mem_write, exp_mem_write,
-             sim->lsu_op, exp_lsu_op, sim->wb_sel, exp_wb_sel);
+             instr, sim->illegal_o, exp_illegal, sim->rf_wr_en_o, exp_rf_wr_en,
+             sim->mem_read_o, exp_mem_read, sim->mem_write_o, exp_mem_write,
+             sim->lsu_op_o, exp_lsu_op, sim->wb_sel_o, exp_wb_sel);
   }
 }
 

@@ -32,14 +32,14 @@ static uint32_t ref(uint32_t a, uint32_t b, uint8_t op) {
 }
 
 static void check(Sim<Vluna_alu> &sim, uint32_t a, uint32_t b, uint8_t op) {
-  sim->a = a;
-  sim->b = b;
-  sim->op = op;
+  sim->a_i = a;
+  sim->b_i = b;
+  sim->op_i = op;
   sim.eval_dump();
   uint32_t exp = ref(a, b, op);
-  if (sim->out != exp) {
+  if (sim->out_o != exp) {
     sim.fail("[FAIL] op=%u a=0x%08x b=0x%08x got=0x%08x exp=0x%08x", op, a, b,
-             sim->out, exp);
+             sim->out_o, exp);
   }
 }
 
