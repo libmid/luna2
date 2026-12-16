@@ -80,6 +80,12 @@ package luna_pkg;
     HTRANS_SEQ    = 2'b11
   } ahb_trans_e;
 
+  typedef enum logic [2:0] {
+    HSIZE_BYTE = 3'b000,
+    HSIZE_HALF = 3'b001,
+    HSIZE_WORD = 3'b010
+  } ahb_size_e;
+
   typedef struct packed {
     logic            valid;
     logic [XLEN-1:0] pc;

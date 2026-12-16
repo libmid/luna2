@@ -80,6 +80,7 @@ async def run_prog(dut, prog):
             await RisingEdge(dut.clk_i)
             return read_regs(dut), illegal
 
+
 @cocotb.test()
 async def test_alu(dut):
     prog = assemble(

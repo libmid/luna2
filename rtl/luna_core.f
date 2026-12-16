@@ -6,4 +6,5 @@ rtl/core/luna_branch.sv
 rtl/bus/luna_ahb_if_master.sv
 rtl/core/luna_if.sv
 rtl/core/luna_id_ex.sv
+rtl/core/luna_lsu.sv
 rtl/luna_core_top.sv
