@@ -1,5 +1,6 @@
 module luna_ahb_if_master
   import luna_pkg::*;
+// TODO: Should probably tie HMASTLOCK and i_hwdata_o to 0
 (
     input  logic                  clk_i,
     input  logic                  rst_ni,

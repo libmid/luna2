@@ -13,7 +13,7 @@ from cocotb_tools.runner import get_runner
 from ahb_mem import AHBMem
 
 
-ARCH = "rv32e"
+ARCH = "rv32e_zicsr"
 ABI = "ilp32e"
 EBREAK = 0x00100073
 NUM_REGS = 16
@@ -292,6 +292,41 @@ async def test_misaligned(dut):
     assert not illegal
     assert regs[3] == 0x55
     assert regs[4] == 0x56
+
+
+@cocotb.test()
+async def test_csr(dut):
+    prog = assemble(
+        """
+        csrr   x1, mhartid
+        csrr   x2, misa
+        addi   x3, x0, 0x2a
+        csrrw  x4, mscratch, x3
+        csrrsi x5, mscratch, 0x15
+        csrrci x6, mscratch, 0x0a
+        csrr   x7, mscratch
+        addi   x8, x0, -1
+        csrw   mstatus, x8
+        csrr   x9, mstatus
+        csrw   mepc, x8
+        csrr   x10, mepc
+        csrw   mtvec, x8
+        csrr   x11, mtvec
+        csrw   mhartid, x3
+        ebreak
+        """
+    )
+    regs, illegal = await run_prog(dut, prog)
+    assert illegal
+    assert regs[1] == 0x00000000
+    assert regs[2] == 0x40000010
+    assert regs[4] == 0x00000000
+    assert regs[5] == 0x0000002A
+    assert regs[6] == 0x0000003F
+    assert regs[7] == 0x00000035
+    assert regs[9] == 0x00001888
+    assert regs[10] == 0xFFFFFFFC
+    assert regs[11] == 0xFFFFFFFD
 
 
 def test_luna_core():

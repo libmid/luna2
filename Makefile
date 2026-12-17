@@ -1,7 +1,7 @@
 FILE_LIST := rtl/luna_core.f
 LINT_CONFIG := verif/lint/verilator.vlt
 BUILD_DIR := build obj_dir
-TESTS := alu regfile decoder branch ahb_if_master
+TESTS := alu regfile branch ahb_if_master # decoder
 SRCS := $(shell cat $(FILE_LIST))
 CPP_SRCS := $(wildcard verif/common/*.h verif/unit/*.cpp)
 

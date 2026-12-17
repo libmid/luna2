@@ -5,3 +5,4 @@ obj_dir/
 .pytest_cache/
 __pycache__/
 results.xml
+.ruff_cache/

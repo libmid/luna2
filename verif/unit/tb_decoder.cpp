@@ -1,3 +1,6 @@
+// OUTDATED: Doesn't handle CSR decoding and tests
+// TODO: Port this to cocotb
+
 #include "Vluna_decoder.h"
 #include "tb_sim.h"
 #include <cstdint>
