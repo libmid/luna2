@@ -26,6 +26,9 @@ module luna_decoder
     output logic                  csr_use_imm_o,
     output logic       [    11:0] csr_addr_o,
     output logic       [     4:0] csr_zimm_o,
+    output logic                  is_ecall_o,
+    output logic                  is_ebreak_o,
+    output logic                  is_mret_o,
     output logic                  illegal_o
 );
   logic use_rd;
@@ -63,6 +66,9 @@ module luna_decoder
     rf_wr_en_o    = 1'b0;
     csr_op_o      = CSR_NONE;
     csr_use_imm_o = 1'b0;
+    is_ecall_o    = 1'b0;
+    is_ebreak_o   = 1'b0;
+    is_mret_o     = 1'b0;
 
     case (opcode_o)
       OP_LUI: begin
@@ -231,7 +237,15 @@ module luna_decoder
       OP_SYSTEM: begin
         case (funct3_o)
           3'b000: begin
-            op_illegal = (instr_i != INSTR_ECALL) && (instr_i != INSTR_EBREAK);
+            if (instr_i == INSTR_ECALL) begin
+              is_ecall_o = 1'b1;
+            end else if (instr_i == INSTR_EBREAK) begin
+              is_ebreak_o = 1'b1;
+            end else if (instr_i == INSTR_MRET) begin
+              is_mret_o = 1'b1;
+            end else begin
+              op_illegal = 1'b1;
+            end
           end
           3'b001: begin
             use_rd   = 1'b1;

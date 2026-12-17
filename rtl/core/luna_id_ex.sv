@@ -85,6 +85,9 @@ module luna_id_ex
       .csr_use_imm_o(csr_use_imm),
       .csr_addr_o   (dec_csr_addr),
       .csr_zimm_o   (csr_zimm),
+      .is_ecall_o   (),
+      .is_ebreak_o  (),
+      .is_mret_o    (),
       .illegal_o    (dec_illegal)
   );
 

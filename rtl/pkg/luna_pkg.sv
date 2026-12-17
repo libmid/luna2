@@ -129,6 +129,17 @@ package luna_pkg;
 
   localparam logic [XLEN-1:0] INSTR_ECALL = 32'h0000_0073;
   localparam logic [XLEN-1:0] INSTR_EBREAK = 32'h0010_0073;
+  localparam logic [XLEN-1:0] INSTR_MRET = 32'h3020_0073;
+
+  localparam logic [XLEN-1:0] CAUSE_INSTR_MISALIGNED = 32'd0;
+  localparam logic [XLEN-1:0] CAUSE_INSTR_ACCESS_FAULT = 32'd1;
+  localparam logic [XLEN-1:0] CAUSE_ILLEGAL_INSTR = 32'd2;
+  localparam logic [XLEN-1:0] CAUSE_BREAKPOINT = 32'd3;
+  localparam logic [XLEN-1:0] CAUSE_LOAD_MISALIGNED = 32'd4;
+  localparam logic [XLEN-1:0] CAUSE_LOAD_ACCESS_FAULT = 32'd5;
+  localparam logic [XLEN-1:0] CAUSE_STORE_MISALIGNED = 32'd6;
+  localparam logic [XLEN-1:0] CAUSE_STORE_ACCESS_FAULT = 32'd7;
+  localparam logic [XLEN-1:0] CAUSE_ECALL_M = 32'd11;
 
   localparam logic [2:0] HBURST_SINGLE = 3'b000;
   localparam logic [3:0] HPROT_INSTR = 4'b0010;
