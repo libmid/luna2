@@ -14,8 +14,14 @@ module luna_csr
     input  logic    [XLEN-1:2] trap_pc_i,
     input  logic    [XLEN-1:0] trap_cause_i,
     input  logic               mret_valid_i,
+    input  logic               irq_soft_i,
+    input  logic               irq_timer_i,
+    input  logic               irq_ext_i,
     output logic    [XLEN-1:0] csr_rdata_o,
     output logic               csr_illegal_o,
+    output logic               irq_pending_o,
+    output logic               irq_valid_o,
+    output logic    [XLEN-1:0] irq_cause_o,
     output logic    [XLEN-1:0] trap_target_o,
     output logic    [XLEN-1:0] mepc_o
 );
@@ -38,8 +44,11 @@ module luna_csr
   logic            csr_ro;
   logic            csr_write_en;
   logic [XLEN-1:0] next_val;
+  logic            ext_irq_pend;
+  logic            soft_irq_pend;
+  logic            timer_irq_pend;
 
-  assign csr_write_en = (csr_op_i != CSR_NONE) && csr_we_i && !csr_illegal_o;
+  assign csr_write_en = (csr_op_i != CSR_NONE) && csr_we_i && !csr_illegal_o && !trap_valid_i;
 
   always_comb begin
     csr_rdata_o = '0;
@@ -47,24 +56,24 @@ module luna_csr
     csr_ro      = 1'b0;
 
     case (csr_addr_i)
-      CSR_MSTATUS:       csr_rdata_o = {19'b0, PRIV_M, 3'b0, mpie_q, 3'b0, mie_q, 3'b0};
-      CSR_MISA:          csr_rdata_o = MISA_RV32E;
-      CSR_MIE:           csr_rdata_o = {20'b0, meie_q, 3'b0, mtie_q, 3'b0, msie_q, 3'b0};
-      CSR_MTVEC:         csr_rdata_o = {mtvec_base_q, 1'b0, mtvec_mode_q};
-      CSR_MSCRATCH:      csr_rdata_o = mscratch_q;
-      CSR_MEPC:          csr_rdata_o = {mepc_q, 2'b00};
-      CSR_MCAUSE:        csr_rdata_o = mcause_q;
-      CSR_MIP:           csr_rdata_o = 32'h0000_0000;
+      CSR_MSTATUS: csr_rdata_o = {19'b0, PRIV_M, 3'b0, mpie_q, 3'b0, mie_q, 3'b0};
+      CSR_MISA: csr_rdata_o = MISA_RV32E;
+      CSR_MIE: csr_rdata_o = {20'b0, meie_q, 3'b0, mtie_q, 3'b0, msie_q, 3'b0};
+      CSR_MTVEC: csr_rdata_o = {mtvec_base_q, 1'b0, mtvec_mode_q};
+      CSR_MSCRATCH: csr_rdata_o = mscratch_q;
+      CSR_MEPC: csr_rdata_o = {mepc_q, 2'b00};
+      CSR_MCAUSE: csr_rdata_o = mcause_q;
+      CSR_MIP: csr_rdata_o = {20'b0, irq_ext_i, 3'b0, irq_timer_i, 3'b0, irq_soft_i, 3'b0};
       CSR_MHARTID: begin
         csr_rdata_o = HART_ID;
         csr_ro      = 1'b1;
       end
       CSR_MCOUNTINHIBIT: csr_rdata_o = {29'b0, mcountinhibit_ir_q, 1'b0, mcountinhibit_cy_q};
-      CSR_MCYCLE:        csr_rdata_o = mcycle_q[31:0];
-      CSR_MCYCLEH:       csr_rdata_o = mcycle_q[63:32];
-      CSR_MINSTRET:      csr_rdata_o = minstret_q[31:0];
-      CSR_MINSTRETH:     csr_rdata_o = minstret_q[63:32];
-      default:           addr_valid = 1'b0;
+      CSR_MCYCLE: csr_rdata_o = mcycle_q[31:0];
+      CSR_MCYCLEH: csr_rdata_o = mcycle_q[63:32];
+      CSR_MINSTRET: csr_rdata_o = minstret_q[31:0];
+      CSR_MINSTRETH: csr_rdata_o = minstret_q[63:32];
+      default: addr_valid = 1'b0;
     endcase
 
     csr_illegal_o = (csr_op_i != CSR_NONE) && (!addr_valid || (csr_we_i && csr_ro));
@@ -146,6 +155,16 @@ module luna_csr
     end
   end
 
-  assign trap_target_o = {mtvec_base_q, 2'b00};
-  assign mepc_o        = {mepc_q, 2'b00};
+  assign ext_irq_pend = meie_q && irq_ext_i;
+  assign soft_irq_pend = msie_q && irq_soft_i;
+  assign timer_irq_pend = mtie_q && irq_timer_i;
+
+  assign irq_pending_o = ext_irq_pend || soft_irq_pend || timer_irq_pend;
+  assign irq_valid_o = mie_q && irq_pending_o;
+  assign irq_cause_o    = ext_irq_pend ? CAUSE_EXT_IRQ : (soft_irq_pend ? CAUSE_SOFT_IRQ : CAUSE_TIMER_IRQ);
+
+  assign trap_target_o  = (mtvec_mode_q && trap_cause_i[XLEN-1])
+                        ? {mtvec_base_q + {26'b0, trap_cause_i[3:0]}, 2'b00}
+                        : {mtvec_base_q, 2'b00};
+  assign mepc_o = {mepc_q, 2'b00};
 endmodule

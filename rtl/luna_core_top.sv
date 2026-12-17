@@ -144,8 +144,14 @@ module luna_core_top
       .trap_pc_i     (if_id.pc[XLEN-1:2]),
       .trap_cause_i  (trap_cause),
       .mret_valid_i  (mret_valid),
+      .irq_soft_i    (1'b0),
+      .irq_timer_i   (1'b0),
+      .irq_ext_i     (1'b0),
       .csr_rdata_o   (csr_rdata),
       .csr_illegal_o (csr_illegal),
+      .irq_pending_o (),
+      .irq_valid_o   (),
+      .irq_cause_o   (),
       .trap_target_o (trap_target),
       .mepc_o        (mepc)
   );

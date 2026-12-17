@@ -141,6 +141,9 @@ package luna_pkg;
   localparam logic [XLEN-1:0] CAUSE_STORE_MISALIGNED = 32'd6;
   localparam logic [XLEN-1:0] CAUSE_STORE_ACCESS_FAULT = 32'd7;
   localparam logic [XLEN-1:0] CAUSE_ECALL_M = 32'd11;
+  localparam logic [XLEN-1:0] CAUSE_SOFT_IRQ = 32'h8000_0003;
+  localparam logic [XLEN-1:0] CAUSE_TIMER_IRQ = 32'h8000_0007;
+  localparam logic [XLEN-1:0] CAUSE_EXT_IRQ = 32'h8000_000B;
 
   localparam logic [2:0] HBURST_SINGLE = 3'b000;
   localparam logic [3:0] HPROT_INSTR = 4'b0010;
