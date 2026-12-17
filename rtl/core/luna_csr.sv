@@ -48,19 +48,13 @@ module luna_csr
 
     case (csr_addr_i)
       CSR_MSTATUS:       csr_rdata_o = {19'b0, PRIV_M, 3'b0, mpie_q, 3'b0, mie_q, 3'b0};
-      CSR_MISA: begin
-        csr_rdata_o = MISA_RV32E;
-        csr_ro      = 1'b1;
-      end
+      CSR_MISA:          csr_rdata_o = MISA_RV32E;
       CSR_MIE:           csr_rdata_o = {20'b0, meie_q, 3'b0, mtie_q, 3'b0, msie_q, 3'b0};
       CSR_MTVEC:         csr_rdata_o = {mtvec_base_q, 1'b0, mtvec_mode_q};
       CSR_MSCRATCH:      csr_rdata_o = mscratch_q;
       CSR_MEPC:          csr_rdata_o = {mepc_q, 2'b00};
       CSR_MCAUSE:        csr_rdata_o = mcause_q;
-      CSR_MIP: begin
-        csr_rdata_o = 32'h0000_0000;
-        csr_ro      = 1'b1;
-      end
+      CSR_MIP:           csr_rdata_o = 32'h0000_0000;
       CSR_MHARTID: begin
         csr_rdata_o = HART_ID;
         csr_ro      = 1'b1;
