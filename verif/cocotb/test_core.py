@@ -10,12 +10,18 @@ from cocotb.clock import Clock
 from cocotb.triggers import FallingEdge, RisingEdge
 from cocotb_tools.runner import get_runner
 
-from ahb_mem import AHBRMem
+from ahb_mem import AHBMem
 
 
 ARCH = "rv32e"
 ABI = "ilp32e"
 EBREAK = 0x00100073
+NUM_REGS = 16
+CLK_PERIOD_NS = 10
+RESET_CYCLES = 1
+MAX_CYCLES = 2000
+WORD_BYTES = 4
+ILLEGAL = 0x000800B3
 
 
 def assemble(asm_text):
@@ -48,28 +54,31 @@ def assemble(asm_text):
             check=True,
         )
         raw = bin_path.read_bytes()
-        return [struct.unpack("<I", raw[i : i + 4])[0] for i in range(0, len(raw), 4)]
+        return [
+            struct.unpack("<I", raw[i : i + WORD_BYTES])[0]
+            for i in range(0, len(raw), WORD_BYTES)
+        ]
 
 
 def read_regs(dut):
     regs = [0]
-    for idx in range(1, 16):
+    for idx in range(1, NUM_REGS):
         regs.append(int(dut.u_regfile.regs[idx].value))
     return regs
 
 
-async def run_prog(dut, prog):
-    cocotb.start_soon(Clock(dut.clk_i, 10, unit="ns").start())
-    mem = AHBRMem(dut, prog)
+async def run_prog(dut, prog, max_cycles=MAX_CYCLES):
+    cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
+    mem = AHBMem(dut, prog)
     cocotb.start_soon(mem.run())
 
     dut.rst_ni.value = 0
-    for _ in range(1):
+    for _ in range(RESET_CYCLES):
         await RisingEdge(dut.clk_i)
     dut.rst_ni.value = 1
 
     illegal = False
-    while True:
+    for _ in range(max_cycles):
         await FallingEdge(dut.clk_i)
         if int(dut.illegal_o.value) == 1:
             illegal = True
@@ -79,6 +88,8 @@ async def run_prog(dut, prog):
         ):
             await RisingEdge(dut.clk_i)
             return read_regs(dut), illegal
+
+    raise AssertionError("Program did not hit ebreak within max_cycles")
 
 
 @cocotb.test()
@@ -182,9 +193,9 @@ async def test_jumps(dut):
 @cocotb.test()
 async def test_illegal(dut):
     prog = assemble(
-        """
+        f"""
         addi x1, x0, 12
-        .word 0x000800b3
+        .word {ILLEGAL:#x}
         addi x2, x1, 5
         ebreak
         """
@@ -193,6 +204,94 @@ async def test_illegal(dut):
     assert illegal
     assert regs[1] == 12
     assert regs[2] == 17
+
+
+@cocotb.test()
+async def test_load_store(dut):
+    prog = assemble(
+        """
+        addi x1, x0, 0x200
+        lui  x2, 0x12345
+        addi x2, x2, 0x678
+        sw   x2, 0(x1)
+        lw   x3, 0(x1)
+        addi x4, x3, 1
+        addi x5, x0, 0x80
+        sb   x5, 5(x1)
+        lb   x6, 5(x1)
+        lbu  x7, 5(x1)
+        sb   x5, 7(x1)
+        lbu  x8, 7(x1)
+        lui  x9, 0x8
+        addi x9, x9, 1
+        sh   x9, 10(x1)
+        lh   x10, 10(x1)
+        lhu  x11, 10(x1)
+        ebreak
+        """
+    )
+    regs, illegal = await run_prog(dut, prog)
+    assert not illegal
+    assert regs[3] == 0x12345678
+    assert regs[4] == 0x12345679
+    assert regs[6] == 0xFFFFFF80
+    assert regs[7] == 0x00000080
+    assert regs[8] == 0x00000080
+    assert regs[10] == 0xFFFF8001
+    assert regs[11] == 0x00008001
+
+
+@cocotb.test()
+async def test_stack(dut):
+    prog = assemble(
+        """
+        addi x2, x0, 0x400
+        addi x10, x0, 7
+        jal  x1, fib
+        ebreak
+    fib:
+        addi x5, x0, 2
+        blt  x10, x5, fib_base
+        addi x2, x2, -12
+        sw   x1, 8(x2)
+        sw   x10, 4(x2)
+        sw   x8, 0(x2)
+        addi x10, x10, -1
+        jal  x1, fib
+        add  x8, x10, x0
+        lw   x10, 4(x2)
+        addi x10, x10, -2
+        jal  x1, fib
+        add  x10, x8, x10
+        lw   x8, 0(x2)
+        lw   x1, 8(x2)
+        addi x2, x2, 12
+    fib_base:
+        jalr x0, 0(x1)
+        """
+    )
+    regs, illegal = await run_prog(dut, prog, max_cycles=2000)
+    assert not illegal
+    assert regs[10] == 13
+    assert regs[2] == 0x400
+
+
+@cocotb.test()
+async def test_misaligned(dut):
+    prog = assemble(
+        """
+        addi x1, x0, 0x200
+        addi x3, x0, 0x55
+        lw   x3, 1(x1)
+        lh   x3, 1(x1)
+        addi x4, x3, 1
+        ebreak
+        """
+    )
+    regs, illegal = await run_prog(dut, prog)
+    assert not illegal
+    assert regs[3] == 0x55
+    assert regs[4] == 0x56
 
 
 def test_luna_core():
