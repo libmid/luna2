@@ -70,8 +70,16 @@ package luna_pkg;
   typedef enum logic [1:0] {
     WB_ALU,
     WB_LSU,
-    WB_PC4
+    WB_PC4,
+    WB_CSR
   } wb_sel_e;
+
+  typedef enum logic [1:0] {
+    CSR_NONE,
+    CSR_RW,
+    CSR_RS,
+    CSR_RC
+  } csr_op_e;
 
   typedef enum logic [1:0] {
     HTRANS_IDLE   = 2'b00,

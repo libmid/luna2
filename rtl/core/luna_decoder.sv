@@ -22,6 +22,10 @@ module luna_decoder
     output logic                  mem_write_o,
     output wb_sel_e               wb_sel_o,
     output logic                  rf_wr_en_o,
+    output csr_op_e               csr_op_o,
+    output logic                  csr_use_imm_o,
+    output logic       [    11:0] csr_addr_o,
+    output logic       [     4:0] csr_zimm_o,
     output logic                  illegal_o
 );
   logic use_rd;
@@ -36,25 +40,29 @@ module luna_decoder
   assign rs1_addr_o = instr_i[18:15];
   assign rs2_addr_o = instr_i[23:20];
   assign funct7_o   = instr_i[31:25];
+  assign csr_addr_o = instr_i[31:20];
+  assign csr_zimm_o = instr_i[19:15];
 
   always_comb begin
-    use_rd      = 1'b0;
-    use_rs1     = 1'b0;
-    use_rs2     = 1'b0;
-    op_illegal  = 1'b0;
-    imm_type_o  = IMM_NONE;
-    alu_op_o    = ALU_ADD;
-    alu_src_a_o = ALU_A_RS1;
-    alu_src_b_o = ALU_B_IMM;
-    br_op_o     = BR_NONE;
-    is_branch_o = 1'b0;
-    is_jump_o   = 1'b0;
-    is_jalr_o   = 1'b0;
-    lsu_op_o    = LSU_NONE;
-    mem_read_o  = 1'b0;
-    mem_write_o = 1'b0;
-    wb_sel_o    = WB_ALU;
-    rf_wr_en_o  = 1'b0;
+    use_rd        = 1'b0;
+    use_rs1       = 1'b0;
+    use_rs2       = 1'b0;
+    op_illegal    = 1'b0;
+    imm_type_o    = IMM_NONE;
+    alu_op_o      = ALU_ADD;
+    alu_src_a_o   = ALU_A_RS1;
+    alu_src_b_o   = ALU_B_IMM;
+    br_op_o       = BR_NONE;
+    is_branch_o   = 1'b0;
+    is_jump_o     = 1'b0;
+    is_jalr_o     = 1'b0;
+    lsu_op_o      = LSU_NONE;
+    mem_read_o    = 1'b0;
+    mem_write_o   = 1'b0;
+    wb_sel_o      = WB_ALU;
+    rf_wr_en_o    = 1'b0;
+    csr_op_o      = CSR_NONE;
+    csr_use_imm_o = 1'b0;
 
     case (opcode_o)
       OP_LUI: begin
@@ -221,7 +229,48 @@ module luna_decoder
         op_illegal = (funct3_o != 3'b000);
       end
       OP_SYSTEM: begin
-        op_illegal = (instr_i != 32'h0000_0073) && (instr_i != 32'h0010_0073);
+        case (funct3_o)
+          3'b000: begin
+            op_illegal = (instr_i != 32'h0000_0073) && (instr_i != 32'h0010_0073);
+          end
+          3'b001: begin
+            use_rd   = 1'b1;
+            use_rs1  = 1'b1;
+            csr_op_o = CSR_RW;
+            wb_sel_o = WB_CSR;
+          end
+          3'b010: begin
+            use_rd   = 1'b1;
+            use_rs1  = 1'b1;
+            csr_op_o = CSR_RS;
+            wb_sel_o = WB_CSR;
+          end
+          3'b011: begin
+            use_rd   = 1'b1;
+            use_rs1  = 1'b1;
+            csr_op_o = CSR_RC;
+            wb_sel_o = WB_CSR;
+          end
+          3'b101: begin
+            use_rd        = 1'b1;
+            csr_op_o      = CSR_RW;
+            csr_use_imm_o = 1'b1;
+            wb_sel_o      = WB_CSR;
+          end
+          3'b110: begin
+            use_rd        = 1'b1;
+            csr_op_o      = CSR_RS;
+            csr_use_imm_o = 1'b1;
+            wb_sel_o      = WB_CSR;
+          end
+          3'b111: begin
+            use_rd        = 1'b1;
+            csr_op_o      = CSR_RC;
+            csr_use_imm_o = 1'b1;
+            wb_sel_o      = WB_CSR;
+          end
+          default: op_illegal = 1'b1;
+        endcase
       end
       default: begin
         op_illegal = 1'b1;
@@ -234,6 +283,7 @@ module luna_decoder
     if (illegal_o) begin
       mem_read_o  = 1'b0;
       mem_write_o = 1'b0;
+      csr_op_o    = CSR_NONE;
     end
 
     case (imm_type_o)
