@@ -25,6 +25,9 @@ module luna_core_top
     input  logic       [XLEN-1:0] d_hrdata_i,
     input  logic                  d_hready_i,
     input  logic                  d_hresp_i,
+    input  logic                  irq_soft_i,
+    input  logic                  irq_timer_i,
+    input  logic                  irq_ext_i,
     output logic                  illegal_o
 );
   if_id_t             if_id;
@@ -60,6 +63,9 @@ module luna_core_top
   logic               mret_valid;
   logic    [XLEN-1:0] trap_target;
   logic    [XLEN-1:0] mepc;
+  logic               irq_pending;
+  logic               irq_valid;
+  logic    [XLEN-1:0] irq_cause;
 
   luna_if #(
       .RESET_PC(RESET_PC)
@@ -123,6 +129,9 @@ module luna_core_top
       .csr_illegal_i        (csr_illegal),
       .trap_target_i        (trap_target),
       .mepc_i               (mepc),
+      .irq_pending_i        (irq_pending),
+      .irq_valid_i          (irq_valid),
+      .irq_cause_i          (irq_cause),
       .trap_valid_o         (trap_valid),
       .trap_cause_o         (trap_cause),
       .mret_valid_o         (mret_valid),
@@ -144,14 +153,14 @@ module luna_core_top
       .trap_pc_i     (if_id.pc[XLEN-1:2]),
       .trap_cause_i  (trap_cause),
       .mret_valid_i  (mret_valid),
-      .irq_soft_i    (1'b0),
-      .irq_timer_i   (1'b0),
-      .irq_ext_i     (1'b0),
+      .irq_soft_i    (irq_soft_i),
+      .irq_timer_i   (irq_timer_i),
+      .irq_ext_i     (irq_ext_i),
       .csr_rdata_o   (csr_rdata),
       .csr_illegal_o (csr_illegal),
-      .irq_pending_o (),
-      .irq_valid_o   (),
-      .irq_cause_o   (),
+      .irq_pending_o (irq_pending),
+      .irq_valid_o   (irq_valid),
+      .irq_cause_o   (irq_cause),
       .trap_target_o (trap_target),
       .mepc_o        (mepc)
   );

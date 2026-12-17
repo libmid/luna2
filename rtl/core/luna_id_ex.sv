@@ -30,6 +30,9 @@ module luna_id_ex
     input  logic               csr_illegal_i,
     input  logic    [XLEN-1:0] trap_target_i,
     input  logic    [XLEN-1:0] mepc_i,
+    input  logic               irq_pending_i,
+    input  logic               irq_valid_i,
+    input  logic    [XLEN-1:0] irq_cause_i,
     output logic               trap_valid_o,
     output logic    [XLEN-1:0] trap_cause_o,
     output logic               mret_valid_o,
@@ -57,10 +60,12 @@ module luna_id_ex
   logic                  is_ecall;
   logic                  is_ebreak;
   logic                  is_mret;
+  logic                  is_wfi;
   logic                  dec_illegal;
 
   logic                  exec_valid;
   logic                  is_lsu;
+  logic                  wfi_stall;
   logic       [XLEN-1:0] alu_a;
   logic       [XLEN-1:0] alu_b;
   logic       [XLEN-1:0] alu_out;
@@ -99,7 +104,7 @@ module luna_id_ex
       .is_ecall_o   (is_ecall),
       .is_ebreak_o  (is_ebreak),
       .is_mret_o    (is_mret),
-      .is_wfi_o     (),
+      .is_wfi_o     (is_wfi),
       .illegal_o    (dec_illegal)
   );
 
@@ -152,22 +157,28 @@ module luna_id_ex
       .is_ecall_i           (is_ecall),
       .is_ebreak_i          (is_ebreak),
       .is_mret_i            (is_mret),
+      .is_wfi_i             (is_wfi),
       .branch_misaligned_i  (branch_misaligned),
       .is_lsu_i             (is_lsu),
       .mem_write_i          (mem_write),
+      .lsu_busy_i           (lsu_busy_i),
       .lsu_resp_valid_i     (lsu_resp_valid_i),
       .lsu_resp_misaligned_i(lsu_resp_misaligned_i),
       .lsu_resp_err_i       (lsu_resp_err_i),
+      .irq_pending_i        (irq_pending_i),
+      .irq_valid_i          (irq_valid_i),
+      .irq_cause_i          (irq_cause_i),
       .trap_valid_o         (trap_valid_o),
       .trap_cause_o         (trap_cause_o),
-      .mret_valid_o         (mret_valid_o)
+      .mret_valid_o         (mret_valid_o),
+      .wfi_stall_o          (wfi_stall)
   );
 
   assign redirect_valid_o = trap_valid_o || mret_valid_o || (branch_jump_taken && !branch_misaligned);
   assign redirect_pc_o = trap_valid_o ? trap_target_i : (mret_valid_o ? mepc_i : branch_target);
 
-  assign stall_o = is_lsu && !lsu_resp_valid_i;
-  assign lsu_req_valid_o = is_lsu && !lsu_busy_i && !lsu_resp_valid_i;
+  assign stall_o = (is_lsu && !lsu_resp_valid_i) || wfi_stall;
+  assign lsu_req_valid_o = is_lsu && !trap_valid_o && !lsu_busy_i && !lsu_resp_valid_i;
   assign lsu_req_write_o = mem_write;
   assign lsu_op_o = lsu_op;
   assign lsu_addr_o = alu_out;
@@ -190,6 +201,6 @@ module luna_id_ex
 
   assign rf_wr_en_o = exec_valid && dec_rf_wr_en && !trap_valid_o && (!is_lsu || lsu_resp_valid_i);
   assign rf_wr_addr_o = rd_addr;
-  assign instr_retire_o = exec_valid && !trap_valid_o && (!is_lsu || lsu_resp_valid_i);
-  assign illegal_o = if_id_i.valid && !if_id_i.err && (dec_illegal || csr_illegal_i);
+  assign instr_retire_o = exec_valid && !trap_valid_o && !wfi_stall && (!is_lsu || lsu_resp_valid_i);
+  assign illegal_o = if_id_i.valid && !if_id_i.err && !trap_cause_o[XLEN-1] && (dec_illegal || csr_illegal_i);
 endmodule
