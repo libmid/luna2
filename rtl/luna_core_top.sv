@@ -1,7 +1,8 @@
 module luna_core_top
   import luna_pkg::*;
 #(
-    parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000
+    parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
+    parameter logic [XLEN-1:0] HART_ID  = 32'h0000_0000
 ) (
     input  logic                  clk_i,
     input  logic                  rst_ni,
@@ -47,6 +48,12 @@ module luna_core_top
   logic    [XLEN-1:0] lsu_rdata;
   logic               lsu_resp_err;
   logic               lsu_resp_misaligned;
+  csr_op_e            csr_op;
+  logic    [    11:0] csr_addr;
+  logic    [XLEN-1:0] csr_wdata;
+  logic               csr_we;
+  logic    [XLEN-1:0] csr_rdata;
+  logic               csr_illegal;
 
   luna_if #(
       .RESET_PC(RESET_PC)
@@ -102,7 +109,26 @@ module luna_core_top
       .lsu_rdata_i          (lsu_rdata),
       .lsu_resp_err_i       (lsu_resp_err),
       .lsu_resp_misaligned_i(lsu_resp_misaligned),
+      .csr_op_o             (csr_op),
+      .csr_addr_o           (csr_addr),
+      .csr_wdata_o          (csr_wdata),
+      .csr_we_o             (csr_we),
+      .csr_rdata_i          (csr_rdata),
+      .csr_illegal_i        (csr_illegal),
       .illegal_o            (illegal_o)
+  );
+
+  luna_csr #(
+      .HART_ID(HART_ID)
+  ) u_csr (
+      .clk_i        (clk_i),
+      .rst_ni       (rst_ni),
+      .csr_op_i     (csr_op),
+      .csr_addr_i   (csr_addr),
+      .csr_wdata_i  (csr_wdata),
+      .csr_we_i     (csr_we),
+      .csr_rdata_o  (csr_rdata),
+      .csr_illegal_o(csr_illegal)
   );
 
   luna_lsu u_lsu (

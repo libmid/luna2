@@ -22,6 +22,12 @@ module luna_id_ex
     input  logic    [XLEN-1:0] lsu_rdata_i,
     input  logic               lsu_resp_err_i,
     input  logic               lsu_resp_misaligned_i,
+    output csr_op_e            csr_op_o,
+    output logic    [    11:0] csr_addr_o,
+    output logic    [XLEN-1:0] csr_wdata_o,
+    output logic               csr_we_o,
+    input  logic    [XLEN-1:0] csr_rdata_i,
+    input  logic               csr_illegal_i,
     output logic               illegal_o
 );
   logic       [     3:0] rd_addr;
@@ -38,6 +44,10 @@ module luna_id_ex
   logic                  mem_write;
   wb_sel_e               wb_sel;
   logic                  dec_rf_wr_en;
+  csr_op_e               dec_csr_op;
+  logic                  csr_use_imm;
+  logic       [    11:0] dec_csr_addr;
+  logic       [     4:0] csr_zimm;
   logic                  dec_illegal;
 
   logic                  exec_valid;
@@ -70,10 +80,10 @@ module luna_id_ex
       .mem_write_o  (mem_write),
       .wb_sel_o     (wb_sel),
       .rf_wr_en_o   (dec_rf_wr_en),
-      .csr_op_o     (),
-      .csr_use_imm_o(),
-      .csr_addr_o   (),
-      .csr_zimm_o   (),
+      .csr_op_o     (dec_csr_op),
+      .csr_use_imm_o(csr_use_imm),
+      .csr_addr_o   (dec_csr_addr),
+      .csr_zimm_o   (csr_zimm),
       .illegal_o    (dec_illegal)
   );
 
@@ -115,27 +125,34 @@ module luna_id_ex
   );
 
   assign redirect_valid_o = exec_valid && ((is_branch && br_taken) || is_jump);
-  assign redirect_pc_o    = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
+  assign redirect_pc_o = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
 
-  assign stall_o          = is_lsu && !lsu_resp_valid_i;
-  assign lsu_req_valid_o  = is_lsu && !lsu_busy_i && !lsu_resp_valid_i;
-  assign lsu_req_write_o  = mem_write;
-  assign lsu_op_o         = lsu_op;
-  assign lsu_addr_o       = alu_out;
-  assign lsu_wdata_o      = rs2_data_i;
+  assign stall_o = is_lsu && !lsu_resp_valid_i;
+  assign lsu_req_valid_o = is_lsu && !lsu_busy_i && !lsu_resp_valid_i;
+  assign lsu_req_write_o = mem_write;
+  assign lsu_op_o = lsu_op;
+  assign lsu_addr_o = alu_out;
+  assign lsu_wdata_o = rs2_data_i;
+
+  assign csr_op_o = exec_valid ? dec_csr_op : CSR_NONE;
+  assign csr_addr_o = dec_csr_addr;
+  assign csr_wdata_o = csr_use_imm ? {27'b0, csr_zimm} : rs1_data_i;
+  assign csr_we_o    = (dec_csr_op == CSR_RW) || (csr_use_imm ? (csr_zimm != 5'd0) : (rs1_addr_o != 4'd0));
 
   always_comb begin
     case (wb_sel)
       WB_ALU:  rf_wr_data_o = alu_out;
       WB_LSU:  rf_wr_data_o = lsu_rdata_i;
       WB_PC4:  rf_wr_data_o = if_id_i.pc + 32'd4;
+      WB_CSR:  rf_wr_data_o = csr_rdata_i;
       default: rf_wr_data_o = '0;
     endcase
   end
 
   assign rf_wr_en_o = exec_valid
                     && dec_rf_wr_en
+                    && !csr_illegal_i
                     && (!is_lsu || (lsu_resp_valid_i && !lsu_resp_err_i && !lsu_resp_misaligned_i));
   assign rf_wr_addr_o = rd_addr;
-  assign illegal_o = if_id_i.valid && !if_id_i.err && dec_illegal;
+  assign illegal_o = if_id_i.valid && !if_id_i.err && (dec_illegal || csr_illegal_i);
 endmodule

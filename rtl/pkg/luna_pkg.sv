@@ -100,4 +100,30 @@ package luna_pkg;
     logic [XLEN-1:0] instr;
     logic            err;
   } if_id_t;
+
+  localparam logic [11:0] CSR_MSTATUS = 12'h300;
+  localparam logic [11:0] CSR_MISA = 12'h301;
+  localparam logic [11:0] CSR_MIE = 12'h304;
+  localparam logic [11:0] CSR_MTVEC = 12'h305;
+  localparam logic [11:0] CSR_MSCRATCH = 12'h340;
+  localparam logic [11:0] CSR_MEPC = 12'h341;
+  localparam logic [11:0] CSR_MCAUSE = 12'h342;
+  localparam logic [11:0] CSR_MIP = 12'h344;
+  localparam logic [11:0] CSR_MHARTID = 12'hF14;
+
+  localparam logic [XLEN-1:0] MISA_RV32E = 32'h4000_0010;
+  localparam logic [1:0] PRIV_M = 2'b11;
+
+  localparam int MSTATUS_MIE_BIT = 3;
+  localparam int MSTATUS_MPIE_BIT = 7;
+  localparam int MIE_MSIE_BIT = 3;
+  localparam int MIE_MTIE_BIT = 7;
+  localparam int MIE_MEIE_BIT = 11;
+
+  localparam logic [XLEN-1:0] INSTR_ECALL = 32'h0000_0073;
+  localparam logic [XLEN-1:0] INSTR_EBREAK = 32'h0010_0073;
+
+  localparam logic [2:0] HBURST_SINGLE = 3'b000;
+  localparam logic [3:0] HPROT_INSTR = 4'b0010;
+  localparam logic [3:0] HPROT_DATA = 4'b0011;
 endpackage
