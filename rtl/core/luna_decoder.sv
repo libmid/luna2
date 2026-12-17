@@ -29,6 +29,7 @@ module luna_decoder
     output logic                  is_ecall_o,
     output logic                  is_ebreak_o,
     output logic                  is_mret_o,
+    output logic                  is_wfi_o,
     output logic                  illegal_o
 );
   logic use_rd;
@@ -69,6 +70,7 @@ module luna_decoder
     is_ecall_o    = 1'b0;
     is_ebreak_o   = 1'b0;
     is_mret_o     = 1'b0;
+    is_wfi_o      = 1'b0;
 
     case (opcode_o)
       OP_LUI: begin
@@ -243,6 +245,8 @@ module luna_decoder
               is_ebreak_o = 1'b1;
             end else if (instr_i == INSTR_MRET) begin
               is_mret_o = 1'b1;
+            end else if (instr_i == INSTR_WFI) begin
+              is_wfi_o = 1'b1;
             end else begin
               op_illegal = 1'b1;
             end

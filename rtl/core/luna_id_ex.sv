@@ -99,6 +99,7 @@ module luna_id_ex
       .is_ecall_o   (is_ecall),
       .is_ebreak_o  (is_ebreak),
       .is_mret_o    (is_mret),
+      .is_wfi_o     (),
       .illegal_o    (dec_illegal)
   );
 

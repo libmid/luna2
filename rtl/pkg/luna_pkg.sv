@@ -130,6 +130,7 @@ package luna_pkg;
   localparam logic [XLEN-1:0] INSTR_ECALL = 32'h0000_0073;
   localparam logic [XLEN-1:0] INSTR_EBREAK = 32'h0010_0073;
   localparam logic [XLEN-1:0] INSTR_MRET = 32'h3020_0073;
+  localparam logic [XLEN-1:0] INSTR_WFI = 32'h1050_0073;
 
   localparam logic [XLEN-1:0] CAUSE_INSTR_MISALIGNED = 32'd0;
   localparam logic [XLEN-1:0] CAUSE_INSTR_ACCESS_FAULT = 32'd1;
