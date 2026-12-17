@@ -68,28 +68,32 @@ def read_regs(dut):
 
 
 async def run_prog(dut, prog, max_cycles=MAX_CYCLES):
-    cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
+    clk_task = cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
     mem = AHBMem(dut, prog)
-    cocotb.start_soon(mem.run())
+    mem_task = cocotb.start_soon(mem.run())
 
-    dut.rst_ni.value = 0
-    for _ in range(RESET_CYCLES):
-        await RisingEdge(dut.clk_i)
-    dut.rst_ni.value = 1
-
-    illegal = False
-    for _ in range(max_cycles):
-        await FallingEdge(dut.clk_i)
-        if int(dut.illegal_o.value) == 1:
-            illegal = True
-        if (
-            int(dut.u_id_ex.exec_valid.value) == 1
-            and int(dut.u_id_ex.u_decoder.instr_i.value) == EBREAK
-        ):
+    try:
+        dut.rst_ni.value = 0
+        for _ in range(RESET_CYCLES):
             await RisingEdge(dut.clk_i)
-            return read_regs(dut), illegal
+        dut.rst_ni.value = 1
 
-    raise AssertionError("Program did not hit ebreak within max_cycles")
+        illegal = False
+        for _ in range(max_cycles):
+            await FallingEdge(dut.clk_i)
+            if int(dut.illegal_o.value) == 1:
+                illegal = True
+            if (
+                int(dut.u_id_ex.exec_valid.value) == 1
+                and int(dut.u_id_ex.u_decoder.instr_i.value) == EBREAK
+            ):
+                await RisingEdge(dut.clk_i)
+                return read_regs(dut), illegal
+
+        raise AssertionError("Program did not hit ebreak within max_cycles")
+    finally:
+        mem_task.cancel()
+        clk_task.cancel()
 
 
 @cocotb.test()
@@ -327,6 +331,51 @@ async def test_csr(dut):
     assert regs[9] == 0x00001888
     assert regs[10] == 0xFFFFFFFC
     assert regs[11] == 0xFFFFFFFD
+
+    prog = assemble(
+        """
+        csrw   minstret, x0
+        csrr   x1, minstret
+        csrr   x2, minstret
+        addi   x12, x0, 1
+        addi   x12, x12, 1
+        addi   x12, x12, 1
+        csrr   x3, minstret
+        csrw   mcycleh, x0
+        addi   x12, x0, -2
+        csrw   mcycle, x12
+        addi   x12, x0, 1
+        addi   x12, x12, 1
+        addi   x12, x12, 1
+        csrr   x4, mcycleh
+        addi   x12, x0, 5
+        csrw   mcountinhibit, x12
+        csrr   x5, mcountinhibit
+        csrr   x6, mcycle
+        csrr   x7, minstret
+        addi   x12, x0, 1
+        addi   x12, x12, 1
+        csrr   x8, mcycle
+        csrr   x9, minstret
+        csrw   mcountinhibit, x0
+        addi   x12, x0, 1
+        addi   x12, x12, 1
+        csrr   x10, mcycle
+        csrr   x11, minstret
+        ebreak
+        """
+    )
+    regs, illegal = await run_prog(dut, prog)
+    assert not illegal
+    assert regs[1] == 0
+    assert regs[2] == 1
+    assert regs[3] == 5
+    assert regs[4] == 1
+    assert regs[5] == 5
+    assert regs[6] == regs[8]
+    assert regs[7] == regs[9]
+    assert regs[10] > regs[8]
+    assert regs[11] > regs[9]
 
 
 def test_luna_core():
