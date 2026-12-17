@@ -143,37 +143,25 @@ module luna_id_ex
   assign branch_target     = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
   assign branch_misaligned = branch_jump_taken && (branch_target[1:0] != 2'b00);
 
-  always_comb begin
-    trap_valid_o = 1'b0;
-    trap_cause_o = CAUSE_INSTR_MISALIGNED;
+  luna_trap u_trap (
+      .valid_i              (if_id_i.valid),
+      .if_err_i             (if_id_i.err),
+      .dec_illegal_i        (dec_illegal),
+      .csr_illegal_i        (csr_illegal_i),
+      .is_ecall_i           (is_ecall),
+      .is_ebreak_i          (is_ebreak),
+      .is_mret_i            (is_mret),
+      .branch_misaligned_i  (branch_misaligned),
+      .is_lsu_i             (is_lsu),
+      .mem_write_i          (mem_write),
+      .lsu_resp_valid_i     (lsu_resp_valid_i),
+      .lsu_resp_misaligned_i(lsu_resp_misaligned_i),
+      .lsu_resp_err_i       (lsu_resp_err_i),
+      .trap_valid_o         (trap_valid_o),
+      .trap_cause_o         (trap_cause_o),
+      .mret_valid_o         (mret_valid_o)
+  );
 
-    if (if_id_i.valid) begin
-      if (if_id_i.err) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_INSTR_ACCESS_FAULT;
-      end else if (dec_illegal || csr_illegal_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_ILLEGAL_INSTR;
-      end else if (is_ecall) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_ECALL_M;
-      end else if (is_ebreak) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_BREAKPOINT;
-      end else if (branch_misaligned) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_INSTR_MISALIGNED;
-      end else if (is_lsu && lsu_resp_valid_i && lsu_resp_misaligned_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = mem_write ? CAUSE_STORE_MISALIGNED : CAUSE_LOAD_MISALIGNED;
-      end else if (is_lsu && lsu_resp_valid_i && lsu_resp_err_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = mem_write ? CAUSE_STORE_ACCESS_FAULT : CAUSE_LOAD_ACCESS_FAULT;
-      end
-    end
-  end
-
-  assign mret_valid_o = exec_valid && is_mret;
   assign redirect_valid_o = trap_valid_o || mret_valid_o || (branch_jump_taken && !branch_misaligned);
   assign redirect_pc_o = trap_valid_o ? trap_target_i : (mret_valid_o ? mepc_i : branch_target);
 
