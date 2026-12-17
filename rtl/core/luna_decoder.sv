@@ -231,7 +231,7 @@ module luna_decoder
       OP_SYSTEM: begin
         case (funct3_o)
           3'b000: begin
-            op_illegal = (instr_i != 32'h0000_0073) && (instr_i != 32'h0010_0073);
+            op_illegal = (instr_i != INSTR_ECALL) && (instr_i != INSTR_EBREAK);
           end
           3'b001: begin
             use_rd   = 1'b1;

@@ -109,9 +109,9 @@ module luna_ahb_if_master
 
   assign haddr_o      = addr_q;
   assign htrans_o     = trans_q;
-  assign hsize_o      = 3'b010;
-  assign hburst_o     = 3'b000;
-  assign hprot_o      = 4'b0010;
+  assign hsize_o      = HSIZE_WORD;
+  assign hburst_o     = HBURST_SINGLE;
+  assign hprot_o      = HPROT_INSTR;
   assign hwrite_o     = 1'b0;
   assign resp_valid_o = (fifo_cnt != 3'd0);
   assign resp_data_o  = fifo_data[rd_ptr];

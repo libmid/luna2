@@ -159,8 +159,8 @@ module luna_lsu
   assign haddr_o           = addr_q;
   assign htrans_o          = trans_q;
   assign hsize_o           = size_q;
-  assign hburst_o          = 3'b000;
-  assign hprot_o           = 4'b0011;
+  assign hburst_o          = HBURST_SINGLE;
+  assign hprot_o           = HPROT_DATA;
   assign hwrite_o          = write_q;
   assign hwdata_o          = wdata_q;
 endmodule
