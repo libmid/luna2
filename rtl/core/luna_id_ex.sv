@@ -28,6 +28,11 @@ module luna_id_ex
     output logic               csr_we_o,
     input  logic    [XLEN-1:0] csr_rdata_i,
     input  logic               csr_illegal_i,
+    input  logic    [XLEN-1:0] trap_target_i,
+    input  logic    [XLEN-1:0] mepc_i,
+    output logic               trap_valid_o,
+    output logic    [XLEN-1:0] trap_cause_o,
+    output logic               mret_valid_o,
     output logic               instr_retire_o,
     output logic               illegal_o
 );
@@ -49,6 +54,9 @@ module luna_id_ex
   logic                  csr_use_imm;
   logic       [    11:0] dec_csr_addr;
   logic       [     4:0] csr_zimm;
+  logic                  is_ecall;
+  logic                  is_ebreak;
+  logic                  is_mret;
   logic                  dec_illegal;
 
   logic                  exec_valid;
@@ -58,6 +66,9 @@ module luna_id_ex
   logic       [XLEN-1:0] alu_out;
   br_op_e                eff_br_op;
   logic                  br_taken;
+  logic                  branch_jump_taken;
+  logic       [XLEN-1:0] branch_target;
+  logic                  branch_misaligned;
 
   luna_decoder u_decoder (
       .instr_i      (if_id_i.instr),
@@ -85,9 +96,9 @@ module luna_id_ex
       .csr_use_imm_o(csr_use_imm),
       .csr_addr_o   (dec_csr_addr),
       .csr_zimm_o   (csr_zimm),
-      .is_ecall_o   (),
-      .is_ebreak_o  (),
-      .is_mret_o    (),
+      .is_ecall_o   (is_ecall),
+      .is_ebreak_o  (is_ebreak),
+      .is_mret_o    (is_mret),
       .illegal_o    (dec_illegal)
   );
 
@@ -128,8 +139,43 @@ module luna_id_ex
       .taken_o   (br_taken)
   );
 
-  assign redirect_valid_o = exec_valid && ((is_branch && br_taken) || is_jump);
-  assign redirect_pc_o = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
+  assign branch_jump_taken = exec_valid && ((is_branch && br_taken) || is_jump);
+  assign branch_target     = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
+  assign branch_misaligned = branch_jump_taken && (branch_target[1:0] != 2'b00);
+
+  always_comb begin
+    trap_valid_o = 1'b0;
+    trap_cause_o = CAUSE_INSTR_MISALIGNED;
+
+    if (if_id_i.valid) begin
+      if (if_id_i.err) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = CAUSE_INSTR_ACCESS_FAULT;
+      end else if (dec_illegal || csr_illegal_i) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = CAUSE_ILLEGAL_INSTR;
+      end else if (is_ecall) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = CAUSE_ECALL_M;
+      end else if (is_ebreak) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = CAUSE_BREAKPOINT;
+      end else if (branch_misaligned) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = CAUSE_INSTR_MISALIGNED;
+      end else if (is_lsu && lsu_resp_valid_i && lsu_resp_misaligned_i) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = mem_write ? CAUSE_STORE_MISALIGNED : CAUSE_LOAD_MISALIGNED;
+      end else if (is_lsu && lsu_resp_valid_i && lsu_resp_err_i) begin
+        trap_valid_o = 1'b1;
+        trap_cause_o = mem_write ? CAUSE_STORE_ACCESS_FAULT : CAUSE_LOAD_ACCESS_FAULT;
+      end
+    end
+  end
+
+  assign mret_valid_o = exec_valid && is_mret;
+  assign redirect_valid_o = trap_valid_o || mret_valid_o || (branch_jump_taken && !branch_misaligned);
+  assign redirect_pc_o = trap_valid_o ? trap_target_i : (mret_valid_o ? mepc_i : branch_target);
 
   assign stall_o = is_lsu && !lsu_resp_valid_i;
   assign lsu_req_valid_o = is_lsu && !lsu_busy_i && !lsu_resp_valid_i;
@@ -153,13 +199,8 @@ module luna_id_ex
     endcase
   end
 
-  assign rf_wr_en_o = exec_valid
-                    && dec_rf_wr_en
-                    && !csr_illegal_i
-                    && (!is_lsu || (lsu_resp_valid_i && !lsu_resp_err_i && !lsu_resp_misaligned_i));
+  assign rf_wr_en_o = exec_valid && dec_rf_wr_en && !trap_valid_o && (!is_lsu || lsu_resp_valid_i);
   assign rf_wr_addr_o = rd_addr;
-  assign instr_retire_o = exec_valid
-                        && !csr_illegal_i
-                        && (!is_lsu || (lsu_resp_valid_i && !lsu_resp_err_i && !lsu_resp_misaligned_i));
+  assign instr_retire_o = exec_valid && !trap_valid_o && (!is_lsu || lsu_resp_valid_i);
   assign illegal_o = if_id_i.valid && !if_id_i.err && (dec_illegal || csr_illegal_i);
 endmodule

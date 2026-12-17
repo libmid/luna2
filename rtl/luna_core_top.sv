@@ -55,6 +55,11 @@ module luna_core_top
   logic    [XLEN-1:0] csr_rdata;
   logic               csr_illegal;
   logic               instr_retire;
+  logic               trap_valid;
+  logic    [XLEN-1:0] trap_cause;
+  logic               mret_valid;
+  logic    [XLEN-1:0] trap_target;
+  logic    [XLEN-1:0] mepc;
 
   luna_if #(
       .RESET_PC(RESET_PC)
@@ -116,6 +121,11 @@ module luna_core_top
       .csr_we_o             (csr_we),
       .csr_rdata_i          (csr_rdata),
       .csr_illegal_i        (csr_illegal),
+      .trap_target_i        (trap_target),
+      .mepc_i               (mepc),
+      .trap_valid_o         (trap_valid),
+      .trap_cause_o         (trap_cause),
+      .mret_valid_o         (mret_valid),
       .instr_retire_o       (instr_retire),
       .illegal_o            (illegal_o)
   );
@@ -130,14 +140,14 @@ module luna_core_top
       .csr_wdata_i   (csr_wdata),
       .csr_we_i      (csr_we),
       .instr_retire_i(instr_retire),
-      .trap_valid_i  (1'b0),
-      .trap_pc_i     ('0),
-      .trap_cause_i  ('0),
-      .mret_valid_i  (1'b0),
+      .trap_valid_i  (trap_valid),
+      .trap_pc_i     (if_id.pc[XLEN-1:2]),
+      .trap_cause_i  (trap_cause),
+      .mret_valid_i  (mret_valid),
       .csr_rdata_o   (csr_rdata),
       .csr_illegal_o (csr_illegal),
-      .trap_target_o (),
-      .mepc_o        ()
+      .trap_target_o (trap_target),
+      .mepc_o        (mepc)
   );
 
   luna_lsu u_lsu (
