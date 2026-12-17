@@ -28,6 +28,7 @@ module luna_id_ex
     output logic               csr_we_o,
     input  logic    [XLEN-1:0] csr_rdata_i,
     input  logic               csr_illegal_i,
+    output logic               instr_retire_o,
     output logic               illegal_o
 );
   logic       [     3:0] rd_addr;
@@ -154,5 +155,8 @@ module luna_id_ex
                     && !csr_illegal_i
                     && (!is_lsu || (lsu_resp_valid_i && !lsu_resp_err_i && !lsu_resp_misaligned_i));
   assign rf_wr_addr_o = rd_addr;
+  assign instr_retire_o = exec_valid
+                        && !csr_illegal_i
+                        && (!is_lsu || (lsu_resp_valid_i && !lsu_resp_err_i && !lsu_resp_misaligned_i));
   assign illegal_o = if_id_i.valid && !if_id_i.err && (dec_illegal || csr_illegal_i);
 endmodule

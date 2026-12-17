@@ -54,6 +54,7 @@ module luna_core_top
   logic               csr_we;
   logic    [XLEN-1:0] csr_rdata;
   logic               csr_illegal;
+  logic               instr_retire;
 
   luna_if #(
       .RESET_PC(RESET_PC)
@@ -115,20 +116,22 @@ module luna_core_top
       .csr_we_o             (csr_we),
       .csr_rdata_i          (csr_rdata),
       .csr_illegal_i        (csr_illegal),
+      .instr_retire_o       (instr_retire),
       .illegal_o            (illegal_o)
   );
 
   luna_csr #(
       .HART_ID(HART_ID)
   ) u_csr (
-      .clk_i        (clk_i),
-      .rst_ni       (rst_ni),
-      .csr_op_i     (csr_op),
-      .csr_addr_i   (csr_addr),
-      .csr_wdata_i  (csr_wdata),
-      .csr_we_i     (csr_we),
-      .csr_rdata_o  (csr_rdata),
-      .csr_illegal_o(csr_illegal)
+      .clk_i         (clk_i),
+      .rst_ni        (rst_ni),
+      .csr_op_i      (csr_op),
+      .csr_addr_i    (csr_addr),
+      .csr_wdata_i   (csr_wdata),
+      .csr_we_i      (csr_we),
+      .instr_retire_i(instr_retire),
+      .csr_rdata_o   (csr_rdata),
+      .csr_illegal_o (csr_illegal)
   );
 
   luna_lsu u_lsu (

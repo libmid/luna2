@@ -110,6 +110,11 @@ package luna_pkg;
   localparam logic [11:0] CSR_MCAUSE = 12'h342;
   localparam logic [11:0] CSR_MIP = 12'h344;
   localparam logic [11:0] CSR_MHARTID = 12'hF14;
+  localparam logic [11:0] CSR_MCOUNTINHIBIT = 12'h320;
+  localparam logic [11:0] CSR_MCYCLE = 12'hB00;
+  localparam logic [11:0] CSR_MINSTRET = 12'hB02;
+  localparam logic [11:0] CSR_MCYCLEH = 12'hB80;
+  localparam logic [11:0] CSR_MINSTRETH = 12'hB82;
 
   localparam logic [XLEN-1:0] MISA_RV32E = 32'h4000_0010;
   localparam logic [1:0] PRIV_M = 2'b11;
@@ -119,6 +124,8 @@ package luna_pkg;
   localparam int MIE_MSIE_BIT = 3;
   localparam int MIE_MTIE_BIT = 7;
   localparam int MIE_MEIE_BIT = 11;
+  localparam int MCOUNTINHIBIT_CY_BIT = 0;
+  localparam int MCOUNTINHIBIT_IR_BIT = 2;
 
   localparam logic [XLEN-1:0] INSTR_ECALL = 32'h0000_0073;
   localparam logic [XLEN-1:0] INSTR_EBREAK = 32'h0010_0073;

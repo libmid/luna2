@@ -9,6 +9,7 @@ module luna_csr
     input  logic    [    11:0] csr_addr_i,
     input  logic    [XLEN-1:0] csr_wdata_i,
     input  logic               csr_we_i,
+    input  logic               instr_retire_i,
     output logic    [XLEN-1:0] csr_rdata_o,
     output logic               csr_illegal_o
 );
@@ -22,10 +23,17 @@ module luna_csr
   logic [XLEN-1:0] mscratch_q;
   logic [    29:0] mepc_q;
   logic [XLEN-1:0] mcause_q;
+  logic            mcountinhibit_cy_q;
+  logic            mcountinhibit_ir_q;
+  logic [    63:0] mcycle_q;
+  logic [    63:0] minstret_q;
 
   logic            addr_valid;
   logic            csr_ro;
+  logic            csr_write_en;
   logic [XLEN-1:0] next_val;
+
+  assign csr_write_en = (csr_op_i != CSR_NONE) && csr_we_i && !csr_illegal_o;
 
   always_comb begin
     csr_rdata_o = '0;
@@ -33,16 +41,16 @@ module luna_csr
     csr_ro      = 1'b0;
 
     case (csr_addr_i)
-      CSR_MSTATUS:  csr_rdata_o = {19'b0, PRIV_M, 3'b0, mpie_q, 3'b0, mie_q, 3'b0};
+      CSR_MSTATUS:       csr_rdata_o = {19'b0, PRIV_M, 3'b0, mpie_q, 3'b0, mie_q, 3'b0};
       CSR_MISA: begin
         csr_rdata_o = MISA_RV32E;
         csr_ro      = 1'b1;
       end
-      CSR_MIE:      csr_rdata_o = {20'b0, meie_q, 3'b0, mtie_q, 3'b0, msie_q, 3'b0};
-      CSR_MTVEC:    csr_rdata_o = {mtvec_base_q, 1'b0, mtvec_mode_q};
-      CSR_MSCRATCH: csr_rdata_o = mscratch_q;
-      CSR_MEPC:     csr_rdata_o = {mepc_q, 2'b00};
-      CSR_MCAUSE:   csr_rdata_o = mcause_q;
+      CSR_MIE:           csr_rdata_o = {20'b0, meie_q, 3'b0, mtie_q, 3'b0, msie_q, 3'b0};
+      CSR_MTVEC:         csr_rdata_o = {mtvec_base_q, 1'b0, mtvec_mode_q};
+      CSR_MSCRATCH:      csr_rdata_o = mscratch_q;
+      CSR_MEPC:          csr_rdata_o = {mepc_q, 2'b00};
+      CSR_MCAUSE:        csr_rdata_o = mcause_q;
       CSR_MIP: begin
         csr_rdata_o = 32'h0000_0000;
         csr_ro      = 1'b1;
@@ -51,7 +59,12 @@ module luna_csr
         csr_rdata_o = HART_ID;
         csr_ro      = 1'b1;
       end
-      default:      addr_valid = 1'b0;
+      CSR_MCOUNTINHIBIT: csr_rdata_o = {29'b0, mcountinhibit_ir_q, 1'b0, mcountinhibit_cy_q};
+      CSR_MCYCLE:        csr_rdata_o = mcycle_q[31:0];
+      CSR_MCYCLEH:       csr_rdata_o = mcycle_q[63:32];
+      CSR_MINSTRET:      csr_rdata_o = minstret_q[31:0];
+      CSR_MINSTRETH:     csr_rdata_o = minstret_q[63:32];
+      default:           addr_valid = 1'b0;
     endcase
 
     csr_illegal_o = (csr_op_i != CSR_NONE) && (!addr_valid || (csr_we_i && csr_ro));
@@ -66,36 +79,62 @@ module luna_csr
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      mie_q        <= 1'b0;
-      mpie_q       <= 1'b0;
-      msie_q       <= 1'b0;
-      mtie_q       <= 1'b0;
-      meie_q       <= 1'b0;
-      mtvec_base_q <= 30'd0;
-      mtvec_mode_q <= 1'b0;
-      mscratch_q   <= '0;
-      mepc_q       <= 30'd0;
-      mcause_q     <= '0;
-    end else if ((csr_op_i != CSR_NONE) && csr_we_i && !csr_illegal_o) begin
-      case (csr_addr_i)
-        CSR_MSTATUS: begin
-          mie_q  <= next_val[MSTATUS_MIE_BIT];
-          mpie_q <= next_val[MSTATUS_MPIE_BIT];
-        end
-        CSR_MIE: begin
-          msie_q <= next_val[MIE_MSIE_BIT];
-          mtie_q <= next_val[MIE_MTIE_BIT];
-          meie_q <= next_val[MIE_MEIE_BIT];
-        end
-        CSR_MTVEC: begin
-          mtvec_base_q <= next_val[31:2];
-          mtvec_mode_q <= next_val[0];
-        end
-        CSR_MSCRATCH: mscratch_q <= next_val;
-        CSR_MEPC: mepc_q <= next_val[31:2];
-        CSR_MCAUSE: mcause_q <= next_val;
-        default: ;
-      endcase
+      mie_q              <= 1'b0;
+      mpie_q             <= 1'b0;
+      msie_q             <= 1'b0;
+      mtie_q             <= 1'b0;
+      meie_q             <= 1'b0;
+      mtvec_base_q       <= 30'd0;
+      mtvec_mode_q       <= 1'b0;
+      mscratch_q         <= '0;
+      mepc_q             <= 30'd0;
+      mcause_q           <= '0;
+      mcountinhibit_cy_q <= 1'b0;
+      mcountinhibit_ir_q <= 1'b0;
+      mcycle_q           <= 64'd0;
+      minstret_q         <= 64'd0;
+    end else begin
+      if (csr_write_en && (csr_addr_i == CSR_MCYCLE)) begin
+        mcycle_q[31:0] <= next_val;
+      end else if (csr_write_en && (csr_addr_i == CSR_MCYCLEH)) begin
+        mcycle_q[63:32] <= next_val;
+      end else if (!mcountinhibit_cy_q) begin
+        mcycle_q <= mcycle_q + 64'd1;
+      end
+
+      if (csr_write_en && (csr_addr_i == CSR_MINSTRET)) begin
+        minstret_q[31:0] <= next_val;
+      end else if (csr_write_en && (csr_addr_i == CSR_MINSTRETH)) begin
+        minstret_q[63:32] <= next_val;
+      end else if (instr_retire_i && !mcountinhibit_ir_q) begin
+        minstret_q <= minstret_q + 64'd1;
+      end
+
+      if (csr_write_en) begin
+        case (csr_addr_i)
+          CSR_MSTATUS: begin
+            mie_q  <= next_val[MSTATUS_MIE_BIT];
+            mpie_q <= next_val[MSTATUS_MPIE_BIT];
+          end
+          CSR_MIE: begin
+            msie_q <= next_val[MIE_MSIE_BIT];
+            mtie_q <= next_val[MIE_MTIE_BIT];
+            meie_q <= next_val[MIE_MEIE_BIT];
+          end
+          CSR_MTVEC: begin
+            mtvec_base_q <= next_val[31:2];
+            mtvec_mode_q <= next_val[0];
+          end
+          CSR_MSCRATCH: mscratch_q <= next_val;
+          CSR_MEPC:     mepc_q <= next_val[31:2];
+          CSR_MCAUSE:   mcause_q <= next_val;
+          CSR_MCOUNTINHIBIT: begin
+            mcountinhibit_cy_q <= next_val[MCOUNTINHIBIT_CY_BIT];
+            mcountinhibit_ir_q <= next_val[MCOUNTINHIBIT_IR_BIT];
+          end
+          default:      ;
+        endcase
+      end
     end
   end
 endmodule
