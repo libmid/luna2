@@ -14,25 +14,46 @@ module luna_core_top
     input  logic       [XLEN-1:0] i_hrdata_i,
     input  logic                  i_hready_i,
     input  logic                  i_hresp_i,
+    output logic       [XLEN-1:0] d_haddr_o,
+    output ahb_trans_e            d_htrans_o,
+    output ahb_size_e             d_hsize_o,
+    output logic       [     2:0] d_hburst_o,
+    output logic       [     3:0] d_hprot_o,
+    output logic                  d_hwrite_o,
+    output logic       [XLEN-1:0] d_hwdata_o,
+    input  logic       [XLEN-1:0] d_hrdata_i,
+    input  logic                  d_hready_i,
+    input  logic                  d_hresp_i,
     output logic                  illegal_o
 );
-  if_id_t            if_id;
-  logic              redirect_valid;
-  logic   [XLEN-1:0] redirect_pc;
-  logic   [     3:0] rs1_addr;
-  logic   [XLEN-1:0] rs1_data;
-  logic   [     3:0] rs2_addr;
-  logic   [XLEN-1:0] rs2_data;
-  logic              rf_wr_en;
-  logic   [     3:0] rf_wr_addr;
-  logic   [XLEN-1:0] rf_wr_data;
+  if_id_t             if_id;
+  logic               stall;
+  logic               redirect_valid;
+  logic    [XLEN-1:0] redirect_pc;
+  logic    [     3:0] rs1_addr;
+  logic    [XLEN-1:0] rs1_data;
+  logic    [     3:0] rs2_addr;
+  logic    [XLEN-1:0] rs2_data;
+  logic               rf_wr_en;
+  logic    [     3:0] rf_wr_addr;
+  logic    [XLEN-1:0] rf_wr_data;
+  logic               lsu_req_valid;
+  logic               lsu_req_write;
+  lsu_op_e            lsu_op;
+  logic    [XLEN-1:0] lsu_addr;
+  logic    [XLEN-1:0] lsu_wdata;
+  logic               lsu_busy;
+  logic               lsu_resp_valid;
+  logic    [XLEN-1:0] lsu_rdata;
+  logic               lsu_resp_err;
+  logic               lsu_resp_misaligned;
 
   luna_if #(
       .RESET_PC(RESET_PC)
   ) u_if (
       .clk_i           (clk_i),
       .rst_ni          (rst_ni),
-      .stall_i         (1'b0),
+      .stall_i         (stall),
       .redirect_valid_i(redirect_valid),
       .redirect_pc_i   (redirect_pc),
       .if_id_o         (if_id),
@@ -60,16 +81,52 @@ module luna_core_top
   );
 
   luna_id_ex u_id_ex (
-      .if_id_i         (if_id),
-      .rs1_addr_o      (rs1_addr),
-      .rs1_data_i      (rs1_data),
-      .rs2_addr_o      (rs2_addr),
-      .rs2_data_i      (rs2_data),
-      .rf_wr_en_o      (rf_wr_en),
-      .rf_wr_addr_o    (rf_wr_addr),
-      .rf_wr_data_o    (rf_wr_data),
-      .redirect_valid_o(redirect_valid),
-      .redirect_pc_o   (redirect_pc),
-      .illegal_o       (illegal_o)
+      .if_id_i              (if_id),
+      .rs1_addr_o           (rs1_addr),
+      .rs1_data_i           (rs1_data),
+      .rs2_addr_o           (rs2_addr),
+      .rs2_data_i           (rs2_data),
+      .rf_wr_en_o           (rf_wr_en),
+      .rf_wr_addr_o         (rf_wr_addr),
+      .rf_wr_data_o         (rf_wr_data),
+      .redirect_valid_o     (redirect_valid),
+      .redirect_pc_o        (redirect_pc),
+      .stall_o              (stall),
+      .lsu_req_valid_o      (lsu_req_valid),
+      .lsu_req_write_o      (lsu_req_write),
+      .lsu_op_o             (lsu_op),
+      .lsu_addr_o           (lsu_addr),
+      .lsu_wdata_o          (lsu_wdata),
+      .lsu_busy_i           (lsu_busy),
+      .lsu_resp_valid_i     (lsu_resp_valid),
+      .lsu_rdata_i          (lsu_rdata),
+      .lsu_resp_err_i       (lsu_resp_err),
+      .lsu_resp_misaligned_i(lsu_resp_misaligned),
+      .illegal_o            (illegal_o)
+  );
+
+  luna_lsu u_lsu (
+      .clk_i            (clk_i),
+      .rst_ni           (rst_ni),
+      .req_valid_i      (lsu_req_valid),
+      .req_write_i      (lsu_req_write),
+      .req_op_i         (lsu_op),
+      .req_addr_i       (lsu_addr),
+      .req_wdata_i      (lsu_wdata),
+      .busy_o           (lsu_busy),
+      .resp_valid_o     (lsu_resp_valid),
+      .resp_rdata_o     (lsu_rdata),
+      .resp_err_o       (lsu_resp_err),
+      .resp_misaligned_o(lsu_resp_misaligned),
+      .haddr_o          (d_haddr_o),
+      .htrans_o         (d_htrans_o),
+      .hsize_o          (d_hsize_o),
+      .hburst_o         (d_hburst_o),
+      .hprot_o          (d_hprot_o),
+      .hwrite_o         (d_hwrite_o),
+      .hwdata_o         (d_hwdata_o),
+      .hrdata_i         (d_hrdata_i),
+      .hready_i         (d_hready_i),
+      .hresp_i          (d_hresp_i)
   );
 endmodule

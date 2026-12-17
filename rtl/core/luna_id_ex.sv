@@ -1,17 +1,28 @@
 module luna_id_ex
   import luna_pkg::*;
 (
-    input  if_id_t            if_id_i,
-    output logic   [     3:0] rs1_addr_o,
-    input  logic   [XLEN-1:0] rs1_data_i,
-    output logic   [     3:0] rs2_addr_o,
-    input  logic   [XLEN-1:0] rs2_data_i,
-    output logic              rf_wr_en_o,
-    output logic   [     3:0] rf_wr_addr_o,
-    output logic   [XLEN-1:0] rf_wr_data_o,
-    output logic              redirect_valid_o,
-    output logic   [XLEN-1:0] redirect_pc_o,
-    output logic              illegal_o
+    input  if_id_t             if_id_i,
+    output logic    [     3:0] rs1_addr_o,
+    input  logic    [XLEN-1:0] rs1_data_i,
+    output logic    [     3:0] rs2_addr_o,
+    input  logic    [XLEN-1:0] rs2_data_i,
+    output logic               rf_wr_en_o,
+    output logic    [     3:0] rf_wr_addr_o,
+    output logic    [XLEN-1:0] rf_wr_data_o,
+    output logic               redirect_valid_o,
+    output logic    [XLEN-1:0] redirect_pc_o,
+    output logic               stall_o,
+    output logic               lsu_req_valid_o,
+    output logic               lsu_req_write_o,
+    output lsu_op_e            lsu_op_o,
+    output logic    [XLEN-1:0] lsu_addr_o,
+    output logic    [XLEN-1:0] lsu_wdata_o,
+    input  logic               lsu_busy_i,
+    input  logic               lsu_resp_valid_i,
+    input  logic    [XLEN-1:0] lsu_rdata_i,
+    input  logic               lsu_resp_err_i,
+    input  logic               lsu_resp_misaligned_i,
+    output logic               illegal_o
 );
   logic       [     3:0] rd_addr;
   logic       [XLEN-1:0] imm;
@@ -22,11 +33,15 @@ module luna_id_ex
   logic                  is_branch;
   logic                  is_jump;
   logic                  is_jalr;
+  lsu_op_e               lsu_op;
+  logic                  mem_read;
+  logic                  mem_write;
   wb_sel_e               wb_sel;
   logic                  dec_rf_wr_en;
   logic                  dec_illegal;
 
   logic                  exec_valid;
+  logic                  is_lsu;
   logic       [XLEN-1:0] alu_a;
   logic       [XLEN-1:0] alu_b;
   logic       [XLEN-1:0] alu_out;
@@ -50,15 +65,16 @@ module luna_id_ex
       .is_branch_o(is_branch),
       .is_jump_o  (is_jump),
       .is_jalr_o  (is_jalr),
-      .lsu_op_o   (),
-      .mem_read_o (),
-      .mem_write_o(),
+      .lsu_op_o   (lsu_op),
+      .mem_read_o (mem_read),
+      .mem_write_o(mem_write),
       .wb_sel_o   (wb_sel),
       .rf_wr_en_o (dec_rf_wr_en),
       .illegal_o  (dec_illegal)
   );
 
   assign exec_valid = if_id_i.valid && !if_id_i.err && !dec_illegal;
+  assign is_lsu     = exec_valid && (mem_read || mem_write);
 
   always_comb begin
     alu_a = '0;
@@ -97,15 +113,25 @@ module luna_id_ex
   assign redirect_valid_o = exec_valid && ((is_branch && br_taken) || is_jump);
   assign redirect_pc_o    = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
 
+  assign stall_o          = is_lsu && !lsu_resp_valid_i;
+  assign lsu_req_valid_o  = is_lsu && !lsu_busy_i && !lsu_resp_valid_i;
+  assign lsu_req_write_o  = mem_write;
+  assign lsu_op_o         = lsu_op;
+  assign lsu_addr_o       = alu_out;
+  assign lsu_wdata_o      = rs2_data_i;
+
   always_comb begin
     case (wb_sel)
       WB_ALU:  rf_wr_data_o = alu_out;
+      WB_LSU:  rf_wr_data_o = lsu_rdata_i;
       WB_PC4:  rf_wr_data_o = if_id_i.pc + 32'd4;
       default: rf_wr_data_o = '0;
     endcase
   end
 
-  assign rf_wr_en_o   = exec_valid && dec_rf_wr_en;
+  assign rf_wr_en_o = exec_valid
+                    && dec_rf_wr_en
+                    && (!is_lsu || (lsu_resp_valid_i && !lsu_resp_err_i && !lsu_resp_misaligned_i));
   assign rf_wr_addr_o = rd_addr;
-  assign illegal_o    = if_id_i.valid && !if_id_i.err && dec_illegal;
+  assign illegal_o = if_id_i.valid && !if_id_i.err && dec_illegal;
 endmodule
