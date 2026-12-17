@@ -10,8 +10,14 @@ module luna_csr
     input  logic    [XLEN-1:0] csr_wdata_i,
     input  logic               csr_we_i,
     input  logic               instr_retire_i,
+    input  logic               trap_valid_i,
+    input  logic    [XLEN-1:2] trap_pc_i,
+    input  logic    [XLEN-1:0] trap_cause_i,
+    input  logic               mret_valid_i,
     output logic    [XLEN-1:0] csr_rdata_o,
-    output logic               csr_illegal_o
+    output logic               csr_illegal_o,
+    output logic    [XLEN-1:0] trap_target_o,
+    output logic    [XLEN-1:0] mepc_o
 );
   logic            mie_q;
   logic            mpie_q;
@@ -110,7 +116,15 @@ module luna_csr
         minstret_q <= minstret_q + 64'd1;
       end
 
-      if (csr_write_en) begin
+      if (trap_valid_i) begin
+        mepc_q   <= trap_pc_i;
+        mcause_q <= trap_cause_i;
+        mpie_q   <= mie_q;
+        mie_q    <= 1'b0;
+      end else if (mret_valid_i) begin
+        mie_q  <= mpie_q;
+        mpie_q <= 1'b1;
+      end else if (csr_write_en) begin
         case (csr_addr_i)
           CSR_MSTATUS: begin
             mie_q  <= next_val[MSTATUS_MIE_BIT];
@@ -137,4 +151,7 @@ module luna_csr
       end
     end
   end
+
+  assign trap_target_o = {mtvec_base_q, 2'b00};
+  assign mepc_o        = {mepc_q, 2'b00};
 endmodule

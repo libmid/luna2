@@ -130,8 +130,14 @@ module luna_core_top
       .csr_wdata_i   (csr_wdata),
       .csr_we_i      (csr_we),
       .instr_retire_i(instr_retire),
+      .trap_valid_i  (1'b0),
+      .trap_pc_i     ('0),
+      .trap_cause_i  ('0),
+      .mret_valid_i  (1'b0),
       .csr_rdata_o   (csr_rdata),
-      .csr_illegal_o (csr_illegal)
+      .csr_illegal_o (csr_illegal),
+      .trap_target_o (),
+      .mepc_o        ()
   );
 
   luna_lsu u_lsu (
