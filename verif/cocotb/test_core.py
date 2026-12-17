@@ -198,10 +198,17 @@ async def test_jumps(dut):
 async def test_illegal(dut):
     prog = assemble(
         f"""
+        la   x14, trap_handler
+        csrw mtvec, x14
         addi x1, x0, 12
         .word {ILLEGAL:#x}
         addi x2, x1, 5
         ebreak
+    trap_handler:
+        csrr x15, mepc
+        addi x15, x15, 4
+        csrw mepc, x15
+        mret
         """
     )
     regs, illegal = await run_prog(dut, prog)
@@ -284,12 +291,19 @@ async def test_stack(dut):
 async def test_misaligned(dut):
     prog = assemble(
         """
+        la   x14, trap_handler
+        csrw mtvec, x14
         addi x1, x0, 0x200
         addi x3, x0, 0x55
         lw   x3, 1(x1)
         lh   x3, 1(x1)
         addi x4, x3, 1
         ebreak
+    trap_handler:
+        csrr x15, mepc
+        addi x15, x15, 4
+        csrw mepc, x15
+        mret
         """
     )
     regs, illegal = await run_prog(dut, prog)
@@ -316,8 +330,15 @@ async def test_csr(dut):
         csrr   x10, mepc
         csrw   mtvec, x8
         csrr   x11, mtvec
+        la     x14, trap_handler
+        csrw   mtvec, x14
         csrw   mhartid, x3
         ebreak
+    trap_handler:
+        csrr   x15, mepc
+        addi   x15, x15, 4
+        csrw   mepc, x15
+        mret
         """
     )
     regs, illegal = await run_prog(dut, prog)
@@ -376,6 +397,58 @@ async def test_csr(dut):
     assert regs[7] == regs[9]
     assert regs[10] > regs[8]
     assert regs[11] > regs[9]
+
+
+@cocotb.test()
+async def test_traps(dut):
+    prog = assemble(
+        """
+        la     x14, trap_handler
+        csrw   mtvec, x14
+        addi   x12, x0, 0x200
+        csrsi  mstatus, 8
+        ecall
+        addi   x11, x0, 0x240
+        lw     x10, 1(x11)
+        sw     x11, 2(x11)
+        addi   x10, x0, 0x77
+        addi   x13, x0, 2
+        jalr   x10, 0(x13)
+        csrr   x9, mstatus
+        addi   x12, x0, 0x200
+        lw     x1, 0(x12)
+        lw     x2, 4(x12)
+        lw     x3, 8(x12)
+        lw     x4, 12(x12)
+        lw     x5, 16(x12)
+        lw     x6, 20(x12)
+        lw     x7, 24(x12)
+        lw     x8, 28(x12)
+        ebreak
+    trap_handler:
+        csrr   x14, mcause
+        sw     x14, 0(x12)
+        csrr   x14, mstatus
+        sw     x14, 4(x12)
+        addi   x12, x12, 8
+        csrr   x15, mepc
+        addi   x15, x15, 4
+        csrw   mepc, x15
+        mret
+        """
+    )
+    regs, illegal = await run_prog(dut, prog)
+    assert not illegal
+    assert regs[1] == 11
+    assert regs[2] == 0x00001880
+    assert regs[3] == 4
+    assert regs[4] == 0x00001880
+    assert regs[5] == 6
+    assert regs[6] == 0x00001880
+    assert regs[7] == 0
+    assert regs[8] == 0x00001880
+    assert regs[9] == 0x00001888
+    assert regs[10] == 0x77
 
 
 def test_luna_core():
