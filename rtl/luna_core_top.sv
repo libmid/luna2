@@ -28,6 +28,7 @@ module luna_core_top
     input  logic                  irq_soft_i,
     input  logic                  irq_timer_i,
     input  logic                  irq_ext_i,
+    output logic                  wfi_o,
     output logic                  illegal_o
 );
   if_id_t             if_id;
@@ -66,6 +67,8 @@ module luna_core_top
   logic               irq_pending;
   logic               irq_valid;
   logic    [XLEN-1:0] irq_cause;
+  logic               wfi_stall;
+  logic               if_idle;
 
   luna_if #(
       .RESET_PC(RESET_PC)
@@ -73,8 +76,10 @@ module luna_core_top
       .clk_i           (clk_i),
       .rst_ni          (rst_ni),
       .stall_i         (stall),
+      .wfi_stall_i     (wfi_stall),
       .redirect_valid_i(redirect_valid),
       .redirect_pc_i   (redirect_pc),
+      .idle_o          (if_idle),
       .if_id_o         (if_id),
       .i_haddr_o       (i_haddr_o),
       .i_htrans_o      (i_htrans_o),
@@ -135,6 +140,7 @@ module luna_core_top
       .trap_valid_o         (trap_valid),
       .trap_cause_o         (trap_cause),
       .mret_valid_o         (mret_valid),
+      .wfi_stall_o          (wfi_stall),
       .instr_retire_o       (instr_retire),
       .illegal_o            (illegal_o)
   );
@@ -189,4 +195,6 @@ module luna_core_top
       .hready_i         (d_hready_i),
       .hresp_i          (d_hresp_i)
   );
+
+  assign wfi_o = wfi_stall && if_idle && !lsu_busy;
 endmodule

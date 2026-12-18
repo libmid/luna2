@@ -6,8 +6,10 @@ module luna_if
     input  logic                  clk_i,
     input  logic                  rst_ni,
     input  logic                  stall_i,
+    input  logic                  wfi_stall_i,
     input  logic                  redirect_valid_i,
     input  logic       [XLEN-1:0] redirect_pc_i,
+    output logic                  idle_o,
     output if_id_t                if_id_o,
     output logic       [XLEN-1:0] i_haddr_o,
     output ahb_trans_e            i_htrans_o,
@@ -30,7 +32,7 @@ module luna_if
   logic              resp_err;
   logic              resp_ready;
 
-  assign req_valid  = !redirect_valid_i;
+  assign req_valid  = !redirect_valid_i && !wfi_stall_i;
   assign resp_ready = !stall_i && !redirect_valid_i;
 
   luna_ahb_if_master u_ahb_if (
@@ -44,6 +46,7 @@ module luna_if
       .resp_data_o (resp_data),
       .resp_err_o  (resp_err),
       .resp_ready_i(resp_ready),
+      .idle_o      (idle_o),
       .haddr_o     (i_haddr_o),
       .htrans_o    (i_htrans_o),
       .hsize_o     (i_hsize_o),

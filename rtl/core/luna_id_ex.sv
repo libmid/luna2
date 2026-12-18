@@ -36,6 +36,7 @@ module luna_id_ex
     output logic               trap_valid_o,
     output logic    [XLEN-1:0] trap_cause_o,
     output logic               mret_valid_o,
+    output logic               wfi_stall_o,
     output logic               instr_retire_o,
     output logic               illegal_o
 );
@@ -201,6 +202,7 @@ module luna_id_ex
 
   assign rf_wr_en_o = exec_valid && dec_rf_wr_en && !trap_valid_o && (!is_lsu || lsu_resp_valid_i);
   assign rf_wr_addr_o = rd_addr;
+  assign wfi_stall_o = wfi_stall;
   assign instr_retire_o = exec_valid && !trap_valid_o && !wfi_stall && (!is_lsu || lsu_resp_valid_i);
   assign illegal_o = if_id_i.valid && !if_id_i.err && !trap_cause_o[XLEN-1] && (dec_illegal || csr_illegal_i);
 endmodule

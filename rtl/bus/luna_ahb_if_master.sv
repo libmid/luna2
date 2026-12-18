@@ -12,6 +12,7 @@ module luna_ahb_if_master
     output logic       [XLEN-1:0] resp_data_o,
     output logic                  resp_err_o,
     input  logic                  resp_ready_i,
+    output logic                  idle_o,
     output logic       [XLEN-1:0] haddr_o,
     output ahb_trans_e            htrans_o,
     output logic       [     2:0] hsize_o,
@@ -117,4 +118,5 @@ module luna_ahb_if_master
   assign resp_valid_o = (fifo_cnt != 3'd0);
   assign resp_data_o  = fifo_data[rd_ptr];
   assign resp_err_o   = fifo_err[rd_ptr];
+  assign idle_o       = (trans_q == HTRANS_IDLE) && !data_active_q;
 endmodule
