@@ -67,12 +67,15 @@ def read_regs(dut):
     return regs
 
 
-async def run_prog(dut, prog, max_cycles=MAX_CYCLES):
+async def run_prog(dut, prog, max_cycles=MAX_CYCLES, on_cycle=None):
     clk_task = cocotb.start_soon(Clock(dut.clk_i, CLK_PERIOD_NS, unit="ns").start())
     mem = AHBMem(dut, prog)
     mem_task = cocotb.start_soon(mem.run())
 
     try:
+        dut.irq_soft_i.value = 0
+        dut.irq_timer_i.value = 0
+        dut.irq_ext_i.value = 0
         dut.rst_ni.value = 0
         for _ in range(RESET_CYCLES):
             await RisingEdge(dut.clk_i)
@@ -81,6 +84,8 @@ async def run_prog(dut, prog, max_cycles=MAX_CYCLES):
         illegal = False
         for _ in range(max_cycles):
             await FallingEdge(dut.clk_i)
+            if on_cycle is not None:
+                on_cycle(dut)
             if int(dut.illegal_o.value) == 1:
                 illegal = True
             if (
@@ -449,6 +454,165 @@ async def test_traps(dut):
     assert regs[8] == 0x00001880
     assert regs[9] == 0x00001888
     assert regs[10] == 0x77
+
+
+@cocotb.test()
+async def test_irq(dut):
+    prog = assemble(
+        """
+        la     x14, direct_handler
+        csrw   mtvec, x14
+        lui    x15, 0x1
+        addi   x15, x15, -0x778
+        csrw   mie, x15
+        csrsi  mstatus, 8
+        addi   x2, x0, 1
+    wait_direct:
+        beq    x3, x0, wait_direct
+        ebreak
+    direct_handler:
+        csrr   x1, mcause
+        csrr   x4, mip
+        addi   x3, x0, 1
+        mret
+        """
+    )
+
+    def direct_on_cycle(d):
+        if int(d.u_regfile.regs[3].value) == 1:
+            d.irq_soft_i.value = 0
+            d.irq_timer_i.value = 0
+            d.irq_ext_i.value = 0
+        elif int(d.u_regfile.regs[2].value) == 1:
+            d.irq_soft_i.value = 1
+            d.irq_timer_i.value = 1
+            d.irq_ext_i.value = 1
+
+    regs, illegal = await run_prog(dut, prog, on_cycle=direct_on_cycle)
+    assert not illegal
+    assert regs[1] == 0x8000000B
+    assert regs[4] == 0x00000888
+
+    prog = assemble(
+        """
+        addi   x14, x0, 0x101
+        csrw   mtvec, x14
+        lui    x15, 0x1
+        addi   x15, x15, -0x778
+        csrw   mie, x15
+        csrsi  mstatus, 8
+        ecall
+        addi   x11, x0, 1
+    wait_msi:
+        beq    x2, x0, wait_msi
+        addi   x11, x0, 2
+    wait_mti:
+        beq    x3, x0, wait_mti
+        addi   x11, x0, 3
+    wait_mei:
+        beq    x4, x0, wait_mei
+        ebreak
+        .org   0x100
+        j      exc_handler
+        .org   0x10c
+        j      msi_handler
+        .org   0x11c
+        j      mti_handler
+        .org   0x12c
+        j      mei_handler
+        .org   0x130
+    exc_handler:
+        addi   x1, x1, 1
+        csrr   x15, mepc
+        addi   x15, x15, 4
+        csrw   mepc, x15
+        mret
+    msi_handler:
+        addi   x2, x2, 1
+        addi   x12, x0, 1
+        mret
+    mti_handler:
+        addi   x3, x3, 1
+        addi   x12, x0, 2
+        mret
+    mei_handler:
+        addi   x4, x4, 1
+        addi   x12, x0, 3
+        mret
+        """
+    )
+
+    def vec_on_cycle(d):
+        req = int(d.u_regfile.regs[11].value)
+        ack = int(d.u_regfile.regs[12].value)
+        d.irq_soft_i.value = 1 if (req == 1 and ack < 1) else 0
+        d.irq_timer_i.value = 1 if (req == 2 and ack < 2) else 0
+        d.irq_ext_i.value = 1 if (req == 3 and ack < 3) else 0
+
+    regs, illegal = await run_prog(dut, prog, on_cycle=vec_on_cycle)
+    assert not illegal
+    assert regs[1] == 1
+    assert regs[2] == 1
+    assert regs[3] == 1
+    assert regs[4] == 1
+
+    prog = assemble(
+        """
+        la     x14, wfi_handler
+        csrw   mtvec, x14
+        addi   x15, x0, 0x80
+        csrw   mie, x15
+        csrci  mstatus, 8
+        wfi
+        addi   x6, x0, 42
+        csrsi  mstatus, 8
+        wfi
+        addi   x8, x0, 99
+        ebreak
+    wfi_handler:
+        csrr   x9, mcause
+        addi   x5, x5, 1
+        addi   x7, x0, 1
+        mret
+        """
+    )
+
+    wfi_state = {"stall_cycles": 0, "phase": 0, "pulse": 0}
+
+    def wfi_on_cycle(d):
+        stalled = int(d.u_id_ex.wfi_stall.value) == 1
+        if wfi_state["phase"] == 0:
+            if stalled:
+                wfi_state["stall_cycles"] += 1
+                if wfi_state["stall_cycles"] >= 5:
+                    assert int(d.wfi_o.value) == 1
+                    d.irq_timer_i.value = 1
+                    wfi_state["phase"] = 1
+                    wfi_state["pulse"] = 1
+        elif wfi_state["phase"] == 1:
+            if wfi_state["pulse"] > 0:
+                wfi_state["pulse"] -= 1
+            else:
+                d.irq_timer_i.value = 0
+                wfi_state["stall_cycles"] = 0
+                wfi_state["phase"] = 2
+        elif wfi_state["phase"] == 2:
+            if stalled:
+                wfi_state["stall_cycles"] += 1
+                if wfi_state["stall_cycles"] >= 5:
+                    assert int(d.wfi_o.value) == 1
+                    d.irq_timer_i.value = 1
+                    wfi_state["phase"] = 3
+        elif wfi_state["phase"] == 3:
+            if int(d.u_regfile.regs[7].value) == 1:
+                d.irq_timer_i.value = 0
+
+    regs, illegal = await run_prog(dut, prog, on_cycle=wfi_on_cycle)
+    assert not illegal
+    assert regs[5] == 1
+    assert regs[6] == 42
+    assert regs[8] == 99
+    assert regs[9] == 0x80000007
 
 
 def test_luna_core():
