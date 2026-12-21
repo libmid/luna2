@@ -8,3 +8,5 @@ results.xml
 .ruff_cache/
 verif/riscof/riscv-arch-test/
 verif/riscof/riscof_work/
+syn/pdk/
+abc.history

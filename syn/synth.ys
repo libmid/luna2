@@ -1,0 +1,15 @@
+chparam -set ENABLE_PERF_CSR 0 luna_core_top
+hierarchy -check -top luna_core_top
+proc
+opt
+fsm
+opt
+memory
+opt
+techmap
+opt
+dfflibmap -liberty syn/pdk/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib
+abc -liberty syn/pdk/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib
+opt_clean -purge
+stat -liberty syn/pdk/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib
+write_verilog -noattr build/syn/luna_core_top_netlist.v

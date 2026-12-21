@@ -5,7 +5,7 @@ TESTS := alu regfile branch ahb_if_master # decoder
 SRCS := $(shell cat $(FILE_LIST))
 CPP_SRCS := $(wildcard verif/common/*.h verif/unit/*.cpp)
 
-.PHONY: lint fmt test sim riscof clean
+.PHONY: lint fmt test sim riscof syn clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
@@ -32,6 +32,11 @@ riscof:
 		--suite=riscv-arch-test/riscv-test-suite/ \
 		--env=riscv-arch-test/riscv-test-suite/env \
 		--no-browser
+
+syn:
+	mkdir -p build/syn
+	sv2v $(SRCS) -w build/syn/luna_core.v
+	yosys -p "read_verilog build/syn/luna_core.v; script syn/synth.ys"
 
 clean:
 	rm -rf $(BUILD_DIR)
