@@ -1,3 +1,4 @@
 `verilator_config
 lint_off -rule UNUSEDPARAM -file "*/luna_pkg.sv"
+lint_off -rule UNUSEDPARAM -file "*/bench_soc_pkg.sv"
 lint_off -rule PINCONNECTEMPTY

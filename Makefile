@@ -1,17 +1,23 @@
 FILE_LIST := rtl/luna_core.f
+SOC_FILE_LIST := bench_soc/bench_soc.f
 LINT_CONFIG := verif/lint/verilator.vlt
 BUILD_DIR := build obj_dir
 TESTS := alu regfile branch ahb_if_master # decoder
 SRCS := $(shell cat $(FILE_LIST))
+SOC_SRCS := $(shell cat $(SOC_FILE_LIST))
 CPP_SRCS := $(wildcard verif/common/*.h verif/unit/*.cpp)
 
-.PHONY: lint fmt test sim riscof syn clean
+.PHONY: lint lint-soc fmt test sim riscof syn clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
 
+lint-soc:
+	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST) -f $(SOC_FILE_LIST)
+
 fmt:
 	verible-verilog-format --inplace $(SRCS)
+	verible-verilog-format --inplace $(SOC_SRCS)
 	clang-format -i $(CPP_SRCS)
 	uv format
 
