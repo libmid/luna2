@@ -35,6 +35,7 @@ module luna_id_ex
     input  logic    [XLEN-1:0] irq_cause_i,
     output logic               trap_valid_o,
     output logic    [XLEN-1:0] trap_cause_o,
+    output logic    [XLEN-1:0] trap_val_o,
     output logic               mret_valid_o,
     output logic               wfi_stall_o,
     output logic               instr_retire_o,
@@ -169,8 +170,13 @@ module luna_id_ex
       .irq_pending_i        (irq_pending_i),
       .irq_valid_i          (irq_valid_i),
       .irq_cause_i          (irq_cause_i),
+      .pc_i                 (if_id_i.pc),
+      .instr_i              (if_id_i.instr),
+      .branch_target_i      (branch_target),
+      .lsu_addr_i           (alu_out),
       .trap_valid_o         (trap_valid_o),
       .trap_cause_o         (trap_cause_o),
+      .trap_val_o           (trap_val_o),
       .mret_valid_o         (mret_valid_o),
       .wfi_stall_o          (wfi_stall)
   );

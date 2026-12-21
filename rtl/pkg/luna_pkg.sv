@@ -108,6 +108,7 @@ package luna_pkg;
   localparam logic [11:0] CSR_MSCRATCH = 12'h340;
   localparam logic [11:0] CSR_MEPC = 12'h341;
   localparam logic [11:0] CSR_MCAUSE = 12'h342;
+  localparam logic [11:0] CSR_MTVAL = 12'h343;
   localparam logic [11:0] CSR_MIP = 12'h344;
   localparam logic [11:0] CSR_MHARTID = 12'hF14;
   localparam logic [11:0] CSR_MCOUNTINHIBIT = 12'h320;

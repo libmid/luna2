@@ -61,6 +61,7 @@ module luna_core_top
   logic               instr_retire;
   logic               trap_valid;
   logic    [XLEN-1:0] trap_cause;
+  logic    [XLEN-1:0] trap_val;
   logic               mret_valid;
   logic    [XLEN-1:0] trap_target;
   logic    [XLEN-1:0] mepc;
@@ -139,6 +140,7 @@ module luna_core_top
       .irq_cause_i          (irq_cause),
       .trap_valid_o         (trap_valid),
       .trap_cause_o         (trap_cause),
+      .trap_val_o           (trap_val),
       .mret_valid_o         (mret_valid),
       .wfi_stall_o          (wfi_stall),
       .instr_retire_o       (instr_retire),
@@ -158,6 +160,7 @@ module luna_core_top
       .trap_valid_i  (trap_valid),
       .trap_pc_i     (if_id.pc[XLEN-1:2]),
       .trap_cause_i  (trap_cause),
+      .trap_val_i    (trap_val),
       .mret_valid_i  (mret_valid),
       .irq_soft_i    (irq_soft_i),
       .irq_timer_i   (irq_timer_i),

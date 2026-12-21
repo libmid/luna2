@@ -13,6 +13,7 @@ module luna_csr
     input  logic               trap_valid_i,
     input  logic    [XLEN-1:2] trap_pc_i,
     input  logic    [XLEN-1:0] trap_cause_i,
+    input  logic    [XLEN-1:0] trap_val_i,
     input  logic               mret_valid_i,
     input  logic               irq_soft_i,
     input  logic               irq_timer_i,
@@ -35,6 +36,7 @@ module luna_csr
   logic [XLEN-1:0] mscratch_q;
   logic [    29:0] mepc_q;
   logic [XLEN-1:0] mcause_q;
+  logic [XLEN-1:0] mtval_q;
   logic            mcountinhibit_cy_q;
   logic            mcountinhibit_ir_q;
   logic [    63:0] mcycle_q;
@@ -63,6 +65,7 @@ module luna_csr
       CSR_MSCRATCH: csr_rdata_o = mscratch_q;
       CSR_MEPC: csr_rdata_o = {mepc_q, 2'b00};
       CSR_MCAUSE: csr_rdata_o = mcause_q;
+      CSR_MTVAL: csr_rdata_o = mtval_q;
       CSR_MIP: csr_rdata_o = {20'b0, irq_ext_i, 3'b0, irq_timer_i, 3'b0, irq_soft_i, 3'b0};
       CSR_MHARTID: begin
         csr_rdata_o = HART_ID;
@@ -98,6 +101,7 @@ module luna_csr
       mscratch_q         <= '0;
       mepc_q             <= 30'd0;
       mcause_q           <= '0;
+      mtval_q            <= '0;
       mcountinhibit_cy_q <= 1'b0;
       mcountinhibit_ir_q <= 1'b0;
       mcycle_q           <= 64'd0;
@@ -122,6 +126,7 @@ module luna_csr
       if (trap_valid_i) begin
         mepc_q   <= trap_pc_i;
         mcause_q <= trap_cause_i;
+        mtval_q  <= trap_val_i;
         mpie_q   <= mie_q;
         mie_q    <= 1'b0;
       end else if (mret_valid_i) begin
@@ -145,6 +150,7 @@ module luna_csr
           CSR_MSCRATCH: mscratch_q <= next_val;
           CSR_MEPC:     mepc_q <= next_val[31:2];
           CSR_MCAUSE:   mcause_q <= next_val;
+          CSR_MTVAL:    mtval_q <= next_val;
           CSR_MCOUNTINHIBIT: begin
             mcountinhibit_cy_q <= next_val[MCOUNTINHIBIT_CY_BIT];
             mcountinhibit_ir_q <= next_val[MCOUNTINHIBIT_IR_BIT];

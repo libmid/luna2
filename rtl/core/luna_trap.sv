@@ -19,8 +19,13 @@ module luna_trap
     input  logic            irq_pending_i,
     input  logic            irq_valid_i,
     input  logic [XLEN-1:0] irq_cause_i,
+    input  logic [XLEN-1:0] pc_i,
+    input  logic [XLEN-1:0] instr_i,
+    input  logic [XLEN-1:0] branch_target_i,
+    input  logic [XLEN-1:0] lsu_addr_i,
     output logic            trap_valid_o,
     output logic [XLEN-1:0] trap_cause_o,
+    output logic [XLEN-1:0] trap_val_o,
     output logic            mret_valid_o,
     output logic            wfi_stall_o
 );
@@ -32,6 +37,7 @@ module luna_trap
   always_comb begin
     trap_valid_o = 1'b0;
     trap_cause_o = CAUSE_INSTR_MISALIGNED;
+    trap_val_o   = '0;
 
     if (irq_taken) begin
       trap_valid_o = 1'b1;
@@ -40,24 +46,31 @@ module luna_trap
       if (if_err_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = CAUSE_INSTR_ACCESS_FAULT;
+        trap_val_o   = pc_i;
       end else if (dec_illegal_i || csr_illegal_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = CAUSE_ILLEGAL_INSTR;
+        trap_val_o   = instr_i;
       end else if (is_ecall_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = CAUSE_ECALL_M;
+        trap_val_o   = '0;
       end else if (is_ebreak_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = CAUSE_BREAKPOINT;
+        trap_val_o   = pc_i;
       end else if (branch_misaligned_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = CAUSE_INSTR_MISALIGNED;
+        trap_val_o   = branch_target_i;
       end else if (is_lsu_i && lsu_resp_valid_i && lsu_resp_misaligned_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = mem_write_i ? CAUSE_STORE_MISALIGNED : CAUSE_LOAD_MISALIGNED;
+        trap_val_o   = lsu_addr_i;
       end else if (is_lsu_i && lsu_resp_valid_i && lsu_resp_err_i) begin
         trap_valid_o = 1'b1;
         trap_cause_o = mem_write_i ? CAUSE_STORE_ACCESS_FAULT : CAUSE_LOAD_ACCESS_FAULT;
+        trap_val_o   = lsu_addr_i;
       end
     end
   end
