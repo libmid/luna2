@@ -7,7 +7,7 @@ SRCS := $(shell cat $(FILE_LIST))
 SOC_SRCS := $(shell cat $(SOC_FILE_LIST))
 CPP_SRCS := $(wildcard verif/common/*.h verif/unit/*.cpp)
 
-.PHONY: lint lint-soc fmt test sim riscof syn clean
+.PHONY: lint lint-soc fmt test sim bench riscof syn clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
@@ -32,6 +32,18 @@ test:
 
 sim:
 	uv run pytest -s verif/cocotb/test_core.py
+
+bench:
+	mkdir -p build/soc
+	verilator --cc --exe --build -j 0 --sv -Wall -O3 \
+		$(LINT_CONFIG) --top-module bench_soc_top --Mdir build/soc \
+		-f $(FILE_LIST) -f $(SOC_FILE_LIST) bench_soc/verif/tb_bench_soc.cpp
+	riscv64-unknown-elf-gcc -march=rv32e_zicsr -mabi=ilp32e -O2 -ffreestanding -nostdlib \
+		-T bench_soc/sw/link.ld bench_soc/sw/crt0.S bench_soc/sw/hello.c \
+		-lgcc -o build/soc/hello.elf
+	riscv64-unknown-elf-objcopy -O binary build/soc/hello.elf build/soc/hello.bin
+	python3 bench_soc/scripts/bin2hex.py build/soc/hello.bin build/soc/hello.hex
+	./build/soc/Vbench_soc_top +hex=build/soc/hello.hex
 
 riscof:
 	cd verif/riscof && riscof run --config=config.ini \
