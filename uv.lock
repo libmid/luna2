@@ -76,6 +76,9 @@ requires-dist = [
     { name = "pytest" },
 ]
 
+[package.metadata.requires-dev]
+dev = []
+
 [[package]]
 name = "packaging"
 version = "26.4"

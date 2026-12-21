@@ -5,7 +5,7 @@ TESTS := alu regfile branch ahb_if_master # decoder
 SRCS := $(shell cat $(FILE_LIST))
 CPP_SRCS := $(wildcard verif/common/*.h verif/unit/*.cpp)
 
-.PHONY: lint fmt test sim clean
+.PHONY: lint fmt test sim riscof clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
@@ -26,6 +26,12 @@ test:
 
 sim:
 	uv run pytest -s verif/cocotb/test_core.py
+
+riscof:
+	cd verif/riscof && riscof run --config=config.ini \
+		--suite=riscv-arch-test/riscv-test-suite/ \
+		--env=riscv-arch-test/riscv-test-suite/env \
+		--no-browser
 
 clean:
 	rm -rf $(BUILD_DIR)

@@ -6,3 +6,6 @@ dependencies = [
     "cocotb",
     "pytest",
 ]
+
+[dependency-groups]
+dev = []
