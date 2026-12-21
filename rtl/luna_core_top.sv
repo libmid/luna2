@@ -1,8 +1,9 @@
 module luna_core_top
   import luna_pkg::*;
 #(
-    parameter logic [XLEN-1:0] RESET_PC = 32'h0000_0000,
-    parameter logic [XLEN-1:0] HART_ID  = 32'h0000_0000
+    parameter logic [XLEN-1:0] RESET_PC        = 32'h0000_0000,
+    parameter logic [XLEN-1:0] HART_ID         = 32'h0000_0000,
+    parameter bit              ENABLE_PERF_CSR = 1'b1
 ) (
     input  logic                  clk_i,
     input  logic                  rst_ni,
@@ -148,7 +149,8 @@ module luna_core_top
   );
 
   luna_csr #(
-      .HART_ID(HART_ID)
+      .HART_ID        (HART_ID),
+      .ENABLE_PERF_CSR(ENABLE_PERF_CSR)
   ) u_csr (
       .clk_i         (clk_i),
       .rst_ni        (rst_ni),

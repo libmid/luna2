@@ -1,7 +1,8 @@
 module luna_csr
   import luna_pkg::*;
 #(
-    parameter logic [XLEN-1:0] HART_ID = 32'h0000_0000
+    parameter logic [XLEN-1:0] HART_ID         = 32'h0000_0000,
+    parameter bit              ENABLE_PERF_CSR = 1'b1
 ) (
     input  logic               clk_i,
     input  logic               rst_ni,
@@ -91,38 +92,18 @@ module luna_csr
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      mie_q              <= 1'b0;
-      mpie_q             <= 1'b0;
-      msie_q             <= 1'b0;
-      mtie_q             <= 1'b0;
-      meie_q             <= 1'b0;
-      mtvec_base_q       <= 30'd0;
-      mtvec_mode_q       <= 1'b0;
-      mscratch_q         <= '0;
-      mepc_q             <= 30'd0;
-      mcause_q           <= '0;
-      mtval_q            <= '0;
-      mcountinhibit_cy_q <= 1'b0;
-      mcountinhibit_ir_q <= 1'b0;
-      mcycle_q           <= 64'd0;
-      minstret_q         <= 64'd0;
+      mie_q        <= 1'b0;
+      mpie_q       <= 1'b0;
+      msie_q       <= 1'b0;
+      mtie_q       <= 1'b0;
+      meie_q       <= 1'b0;
+      mtvec_base_q <= 30'd0;
+      mtvec_mode_q <= 1'b0;
+      mscratch_q   <= '0;
+      mepc_q       <= 30'd0;
+      mcause_q     <= '0;
+      mtval_q      <= '0;
     end else begin
-      if (csr_write_en && (csr_addr_i == CSR_MCYCLE)) begin
-        mcycle_q[31:0] <= next_val;
-      end else if (csr_write_en && (csr_addr_i == CSR_MCYCLEH)) begin
-        mcycle_q[63:32] <= next_val;
-      end else if (!mcountinhibit_cy_q) begin
-        mcycle_q <= mcycle_q + 64'd1;
-      end
-
-      if (csr_write_en && (csr_addr_i == CSR_MINSTRET)) begin
-        minstret_q[31:0] <= next_val;
-      end else if (csr_write_en && (csr_addr_i == CSR_MINSTRETH)) begin
-        minstret_q[63:32] <= next_val;
-      end else if (instr_retire_i && !mcountinhibit_ir_q) begin
-        minstret_q <= minstret_q + 64'd1;
-      end
-
       if (trap_valid_i) begin
         mepc_q   <= trap_pc_i;
         mcause_q <= trap_cause_i;
@@ -151,14 +132,47 @@ module luna_csr
           CSR_MEPC:     mepc_q <= next_val[31:2];
           CSR_MCAUSE:   mcause_q <= next_val;
           CSR_MTVAL:    mtval_q <= next_val;
-          CSR_MCOUNTINHIBIT: begin
-            mcountinhibit_cy_q <= next_val[MCOUNTINHIBIT_CY_BIT];
-            mcountinhibit_ir_q <= next_val[MCOUNTINHIBIT_IR_BIT];
-          end
           default:      ;
         endcase
       end
     end
+  end
+
+  if (ENABLE_PERF_CSR) begin : gen_perf
+    always_ff @(posedge clk_i or negedge rst_ni) begin
+      if (!rst_ni) begin
+        mcountinhibit_cy_q <= 1'b0;
+        mcountinhibit_ir_q <= 1'b0;
+        mcycle_q           <= 64'd0;
+        minstret_q         <= 64'd0;
+      end else begin
+        if (csr_write_en && (csr_addr_i == CSR_MCYCLE)) begin
+          mcycle_q[31:0] <= next_val;
+        end else if (csr_write_en && (csr_addr_i == CSR_MCYCLEH)) begin
+          mcycle_q[63:32] <= next_val;
+        end else if (!mcountinhibit_cy_q) begin
+          mcycle_q <= mcycle_q + 64'd1;
+        end
+
+        if (csr_write_en && (csr_addr_i == CSR_MINSTRET)) begin
+          minstret_q[31:0] <= next_val;
+        end else if (csr_write_en && (csr_addr_i == CSR_MINSTRETH)) begin
+          minstret_q[63:32] <= next_val;
+        end else if (instr_retire_i && !mcountinhibit_ir_q) begin
+          minstret_q <= minstret_q + 64'd1;
+        end
+
+        if (!trap_valid_i && !mret_valid_i && csr_write_en && (csr_addr_i == CSR_MCOUNTINHIBIT)) begin
+          mcountinhibit_cy_q <= next_val[MCOUNTINHIBIT_CY_BIT];
+          mcountinhibit_ir_q <= next_val[MCOUNTINHIBIT_IR_BIT];
+        end
+      end
+    end
+  end else begin : gen_no_perf
+    assign mcountinhibit_cy_q = 1'b0;
+    assign mcountinhibit_ir_q = 1'b0;
+    assign mcycle_q           = 64'd0;
+    assign minstret_q         = 64'd0;
   end
 
   assign ext_irq_pend = meie_q && irq_ext_i;
