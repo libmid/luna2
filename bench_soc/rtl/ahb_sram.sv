@@ -84,4 +84,11 @@ module ahb_sram
   assign d_hrdata_o    = (d_valid_q && !d_write_q) ? mem[d_addr_q] : '0;
   assign d_hreadyout_o = 1'b1;
   assign d_hresp_o     = 1'b0;
+
+  initial begin
+    string hex_file;
+    if ($value$plusargs("hex=%s", hex_file)) begin
+      $readmemh(hex_file, mem);
+    end
+  end
 endmodule
