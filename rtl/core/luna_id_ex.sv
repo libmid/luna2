@@ -75,6 +75,8 @@ module luna_id_ex
   logic                  br_taken;
   logic                  branch_jump_taken;
   logic       [XLEN-1:0] branch_target;
+  logic       [     1:0] target_low_raw;
+  logic       [     1:0] target_low;
   logic                  branch_misaligned;
 
   luna_decoder u_decoder (
@@ -149,7 +151,9 @@ module luna_id_ex
 
   assign branch_jump_taken = exec_valid && ((is_branch && br_taken) || is_jump);
   assign branch_target     = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
-  assign branch_misaligned = branch_jump_taken && (branch_target[1:0] != 2'b00);
+  assign target_low_raw    = (is_jalr ? rs1_data_i[1:0] : if_id_i.pc[1:0]) + imm[1:0];
+  assign target_low        = is_jalr ? {target_low_raw[1], 1'b0} : target_low_raw;
+  assign branch_misaligned = branch_jump_taken && (target_low != 2'b00);
 
   luna_trap u_trap (
       .valid_i              (if_id_i.valid),
