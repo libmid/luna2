@@ -71,7 +71,6 @@ module luna_id_ex
   logic       [XLEN-1:0] alu_a;
   logic       [XLEN-1:0] alu_b;
   logic       [XLEN-1:0] alu_out;
-  br_op_e                eff_br_op;
   logic                  br_taken;
   logic                  branch_jump_taken;
   logic       [XLEN-1:0] branch_target;
@@ -140,12 +139,11 @@ module luna_id_ex
       .out_o(alu_out)
   );
 
-  assign eff_br_op = exec_valid ? dec_br_op : BR_NONE;
 
   luna_branch u_branch (
       .rs1_data_i(rs1_data_i),
       .rs2_data_i(rs2_data_i),
-      .br_op_i   (eff_br_op),
+      .br_op_i   (dec_br_op),
       .taken_o   (br_taken)
   );
 
