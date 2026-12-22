@@ -184,7 +184,7 @@ module luna_id_ex
       .wfi_stall_o          (wfi_stall)
   );
 
-  assign redirect_valid_o = trap_valid_o || mret_valid_o || (branch_jump_taken && !branch_misaligned);
+  assign redirect_valid_o = trap_valid_o || mret_valid_o || branch_jump_taken;
   assign redirect_pc_o = trap_valid_o ? trap_target_i : (mret_valid_o ? mepc_i : branch_target);
 
   assign stall_o = (is_lsu && !lsu_resp_valid_i) || wfi_stall;
