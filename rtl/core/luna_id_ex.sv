@@ -47,7 +47,9 @@ module luna_id_ex
   alu_src_a_e            alu_src_a;
   alu_src_b_e            alu_src_b;
   br_op_e                dec_br_op;
+  /* verilator lint_off UNUSEDSIGNAL */
   logic                  is_branch;
+  /* verilator lint_on UNUSEDSIGNAL */
   logic                  is_jump;
   logic                  is_jalr;
   lsu_op_e               lsu_op;
@@ -139,7 +141,6 @@ module luna_id_ex
       .out_o(alu_out)
   );
 
-
   luna_branch u_branch (
       .rs1_data_i(rs1_data_i),
       .rs2_data_i(rs2_data_i),
@@ -147,7 +148,7 @@ module luna_id_ex
       .taken_o   (br_taken)
   );
 
-  assign branch_jump_taken = exec_valid && ((is_branch && br_taken) || is_jump);
+  assign branch_jump_taken = exec_valid && (br_taken || is_jump);
   assign branch_target     = is_jalr ? {alu_out[XLEN-1:1], 1'b0} : alu_out;
   assign target_low_raw    = (is_jalr ? rs1_data_i[1:0] : if_id_i.pc[1:0]) + imm[1:0];
   assign target_low        = is_jalr ? {target_low_raw[1], 1'b0} : target_low_raw;
