@@ -13,7 +13,7 @@ COREMARK_SRCS := bench_soc/sw/crt0.S \
 	$(COREMARK_PORT)/core_portme.c \
 	$(wildcard $(COREMARK_DIR)/*.c)
 
-.PHONY: lint lint-soc fmt test sim bench coremark riscof syn sta clean
+.PHONY: lint lint-soc fmt test sim bench coremark riscof syn area sta clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
@@ -63,7 +63,10 @@ riscof:
 syn:
 	mkdir -p build/syn
 	sv2v $(SRCS) -w build/syn/luna_core.v
-	yosys -p "read_verilog build/syn/luna_core.v; script syn/synth.ys"
+	yosys -q -l build/syn/synth.log -p "read_verilog build/syn/luna_core.v; script syn/synth.ys"
+
+area: syn
+	python3 syn/report_area.py build/syn/synth.log syn/pdk/gf180mcu_fd_sc_mcu7t5v0__tt_025C_5v00.lib
 
 sta: syn
 	sta -exit syn/sta.tcl
