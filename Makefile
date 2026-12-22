@@ -13,7 +13,7 @@ COREMARK_SRCS := bench_soc/sw/crt0.S \
 	$(COREMARK_PORT)/core_portme.c \
 	$(wildcard $(COREMARK_DIR)/*.c)
 
-.PHONY: lint lint-soc fmt test sim bench coremark riscof syn area sta clean
+.PHONY: lint lint-soc fmt test sim bench coremark riscof syn area sta pnr pnr-sta clean
 
 lint:
 	verilator --lint-only -Wall --sv $(LINT_CONFIG) -f $(FILE_LIST)
@@ -70,6 +70,12 @@ area: syn
 
 sta: syn
 	sta -exit syn/sta.tcl
+
+pnr-sta: syn
+	librelane --dockerized --pdk gf180mcuD --to OpenROAD.STAPrePNR syn/openlane/config.json
+
+pnr: syn
+	librelane --dockerized --pdk gf180mcuD syn/openlane/config.json
 
 clean:
 	rm -rf $(BUILD_DIR)

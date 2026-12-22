@@ -1,0 +1,15 @@
+{
+    "DESIGN_NAME": "luna_core_top",
+    "VERILOG_FILES": [
+        "dir::../../build/syn/luna_core.v"
+    ],
+    "CLOCK_PORT": "clk_i",
+    "CLOCK_PERIOD": 20.0,
+    "PDK": "gf180mcuD",
+    "STD_CELL_LIBRARY": "gf180mcu_fd_sc_mcu7t5v0",
+    "VERILOG_DEFINES": [],
+    "SYNTH_PARAMETERS": [
+        "ENABLE_PERF_CSR=0"
+    ],
+    "PL_TARGET_DENSITY_PCT": 50
+}

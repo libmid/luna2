@@ -12,3 +12,4 @@ syn/pdk/
 abc.history
 bench_soc/sw/coremark/
 fixes.md
+syn/openlane/runs/
