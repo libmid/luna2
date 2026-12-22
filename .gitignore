@@ -11,3 +11,4 @@ verif/riscof/riscof_work/
 syn/pdk/
 abc.history
 bench_soc/sw/coremark/
+fixes.md
