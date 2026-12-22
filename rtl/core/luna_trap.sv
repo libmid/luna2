@@ -47,30 +47,40 @@ module luna_trap
         trap_valid_o = 1'b1;
         trap_cause_o = CAUSE_INSTR_ACCESS_FAULT;
         trap_val_o   = pc_i;
-      end else if (dec_illegal_i || csr_illegal_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_ILLEGAL_INSTR;
-        trap_val_o   = instr_i;
-      end else if (is_ecall_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_ECALL_M;
-        trap_val_o   = '0;
-      end else if (is_ebreak_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_BREAKPOINT;
-        trap_val_o   = pc_i;
-      end else if (branch_misaligned_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = CAUSE_INSTR_MISALIGNED;
-        trap_val_o   = branch_target_i;
-      end else if (is_lsu_i && lsu_resp_valid_i && lsu_resp_misaligned_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = mem_write_i ? CAUSE_STORE_MISALIGNED : CAUSE_LOAD_MISALIGNED;
-        trap_val_o   = lsu_addr_i;
-      end else if (is_lsu_i && lsu_resp_valid_i && lsu_resp_err_i) begin
-        trap_valid_o = 1'b1;
-        trap_cause_o = mem_write_i ? CAUSE_STORE_ACCESS_FAULT : CAUSE_LOAD_ACCESS_FAULT;
-        trap_val_o   = lsu_addr_i;
+      end else begin
+        unique case (1'b1)
+          dec_illegal_i || csr_illegal_i: begin
+            trap_valid_o = 1'b1;
+            trap_cause_o = CAUSE_ILLEGAL_INSTR;
+            trap_val_o   = instr_i;
+          end
+          is_ecall_i: begin
+            trap_valid_o = 1'b1;
+            trap_cause_o = CAUSE_ECALL_M;
+            trap_val_o   = '0;
+          end
+          is_ebreak_i: begin
+            trap_valid_o = 1'b1;
+            trap_cause_o = CAUSE_BREAKPOINT;
+            trap_val_o   = pc_i;
+          end
+          branch_misaligned_i: begin
+            trap_valid_o = 1'b1;
+            trap_cause_o = CAUSE_INSTR_MISALIGNED;
+            trap_val_o   = branch_target_i;
+          end
+          is_lsu_i && lsu_resp_valid_i && lsu_resp_misaligned_i: begin
+            trap_valid_o = 1'b1;
+            trap_cause_o = mem_write_i ? CAUSE_STORE_MISALIGNED : CAUSE_LOAD_MISALIGNED;
+            trap_val_o   = lsu_addr_i;
+          end
+          is_lsu_i && lsu_resp_valid_i && lsu_resp_err_i: begin
+            trap_valid_o = 1'b1;
+            trap_cause_o = mem_write_i ? CAUSE_STORE_ACCESS_FAULT : CAUSE_LOAD_ACCESS_FAULT;
+            trap_val_o   = lsu_addr_i;
+          end
+          default: ;
+        endcase
       end
     end
   end
