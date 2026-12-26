@@ -188,7 +188,7 @@ module luna_id_ex
   assign redirect_pc_o = trap_valid_o ? trap_target_i : (mret_valid_o ? mepc_i : branch_target);
 
   assign stall_o = (is_lsu && !lsu_resp_valid_i) || wfi_stall;
-  assign lsu_req_valid_o = is_lsu && !trap_valid_o && !lsu_busy_i && !lsu_resp_valid_i;
+  assign lsu_req_valid_o = is_lsu && !irq_valid_i;
   assign lsu_req_write_o = mem_write;
   assign lsu_op_o = lsu_op;
   assign lsu_addr_o = alu_out;

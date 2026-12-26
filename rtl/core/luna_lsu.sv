@@ -32,19 +32,16 @@ module luna_lsu
 
   lsu_state_e            state_q;
   logic       [XLEN-1:0] addr_q;
-  ahb_trans_e            trans_q;
   ahb_size_e             size_q;
   logic                  write_q;
   logic       [XLEN-1:0] wdata_q;
   lsu_op_e               op_q;
   logic       [     1:0] off_q;
 
-  logic                  resp_valid_q;
-  logic       [XLEN-1:0] resp_rdata_q;
-  logic                  resp_err_q;
   logic                  resp_misaligned_q;
 
   logic                  req_misaligned;
+  logic                  issue_now;
   ahb_size_e             req_size;
   logic       [XLEN-1:0] req_wdata_aligned;
   logic       [     7:0] byte_lane;
@@ -97,31 +94,23 @@ module luna_lsu
     if (!rst_ni) begin
       state_q           <= LSU_IDLE;
       addr_q            <= '0;
-      trans_q           <= HTRANS_IDLE;
       size_q            <= HSIZE_WORD;
       write_q           <= 1'b0;
       wdata_q           <= '0;
       op_q              <= LSU_NONE;
       off_q             <= 2'b00;
-      resp_valid_q      <= 1'b0;
-      resp_rdata_q      <= '0;
-      resp_err_q        <= 1'b0;
       resp_misaligned_q <= 1'b0;
     end else begin
-      resp_valid_q      <= 1'b0;
-      resp_err_q        <= 1'b0;
       resp_misaligned_q <= 1'b0;
 
       case (state_q)
         LSU_IDLE: begin
-          if (req_valid_i) begin
+          if (!resp_misaligned_q && req_valid_i) begin
             if (req_misaligned) begin
-              resp_valid_q      <= 1'b1;
               resp_misaligned_q <= 1'b1;
             end else begin
-              state_q <= LSU_ADDR;
+              state_q <= hready_i ? LSU_DATA : LSU_ADDR;
               addr_q  <= req_addr_i;
-              trans_q <= HTRANS_NONSEQ;
               size_q  <= req_size;
               write_q <= req_write_i;
               wdata_q <= req_wdata_aligned;
@@ -132,18 +121,12 @@ module luna_lsu
         end
         LSU_ADDR: begin
           if (hready_i) begin
-            trans_q <= HTRANS_IDLE;
             state_q <= LSU_DATA;
           end
         end
         LSU_DATA: begin
           if (hready_i) begin
-            state_q      <= LSU_IDLE;
-            resp_valid_q <= 1'b1;
-            resp_err_q   <= hresp_i;
-            if (!write_q) begin
-              resp_rdata_q <= aligned_rdata;
-            end
+            state_q <= LSU_IDLE;
           end
         end
         default: state_q <= LSU_IDLE;
@@ -151,16 +134,17 @@ module luna_lsu
     end
   end
 
-  assign busy_o            = (state_q != LSU_IDLE);
-  assign resp_valid_o      = resp_valid_q;
-  assign resp_rdata_o      = resp_rdata_q;
-  assign resp_err_o        = resp_err_q;
+  assign issue_now = (state_q == LSU_IDLE) && !resp_misaligned_q && req_valid_i && !req_misaligned;
+  assign busy_o = (state_q != LSU_IDLE);
+  assign resp_valid_o = resp_misaligned_q || ((state_q == LSU_DATA) && hready_i);
+  assign resp_rdata_o = aligned_rdata;
+  assign resp_err_o = (state_q == LSU_DATA) && hready_i && hresp_i;
   assign resp_misaligned_o = resp_misaligned_q;
-  assign haddr_o           = addr_q;
-  assign htrans_o          = trans_q;
-  assign hsize_o           = size_q;
-  assign hburst_o          = HBURST_SINGLE;
-  assign hprot_o           = HPROT_DATA;
-  assign hwrite_o          = write_q;
-  assign hwdata_o          = wdata_q;
+  assign haddr_o = (state_q == LSU_ADDR) ? addr_q : req_addr_i;
+  assign htrans_o = (issue_now || (state_q == LSU_ADDR)) ? HTRANS_NONSEQ : HTRANS_IDLE;
+  assign hsize_o = (state_q == LSU_ADDR) ? size_q : req_size;
+  assign hburst_o = HBURST_SINGLE;
+  assign hprot_o = HPROT_DATA;
+  assign hwrite_o = (state_q == LSU_ADDR) ? write_q : req_write_i;
+  assign hwdata_o = wdata_q;
 endmodule
