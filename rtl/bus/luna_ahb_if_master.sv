@@ -8,6 +8,7 @@ module luna_ahb_if_master
     input  logic       [XLEN-1:0] req_addr_i,
     output logic                  req_ready_o,
     input  logic                  flush_i,
+    input  logic                  flush_req_i,
     output logic                  resp_valid_o,
     output logic       [XLEN-1:0] resp_data_o,
     output logic                  resp_err_o,
@@ -38,6 +39,11 @@ module luna_ahb_if_master
   //   T  : Addr(-)   Data(-) Fifo(N, N+1) -> Out(N)
   //   T+1: Addr(M)   Data(-) Fifo(N+1)    -> Out(N+1)
   //   T+2: Addr(M+1) Data(M) Fifo(-)      -> Out(M) bypass
+  //
+  // Case 4: Flush (flush_i = 1, flush_req_i = 1, hready_i = 1, req_addr = X)
+  //   T  : Addr(old) Data(old)   Fifo(any) -> Fifo(-)
+  //   T+1: Addr(X)   Data(kill)  Fifo(-)   -> Out(-)
+  //   T+2: Addr(X+4) Data(X)     Fifo(-)   -> Out(X) bypass
 
   logic       [XLEN-1:0] addr_q;
   ahb_trans_e            trans_q;
@@ -70,8 +76,8 @@ module luna_ahb_if_master
   assign pop = !flush_i && !fifo_empty && resp_ready_i;
   assign consumed = pop || bypass;
 
-  assign req_ready_o = !flush_i && ((trans_q == HTRANS_IDLE) || hready_i)
-                     && ((total_live - {2'b0, consumed}) < 3'd2);
+  assign req_ready_o = ((trans_q == HTRANS_IDLE) || hready_i)
+                     && (flush_i ? flush_req_i : ((total_live - {2'b0, consumed}) < 3'd2));
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -94,11 +100,20 @@ module luna_ahb_if_master
       if (hready_i) begin
         data_active_q <= (trans_q == HTRANS_NONSEQ);
         data_kill_q   <= (trans_q == HTRANS_NONSEQ);
-        trans_q       <= HTRANS_IDLE;
-        addr_kill_q   <= 1'b0;
+      end else begin
+        data_kill_q <= data_kill_q || data_active_q;
+      end
+      if ((trans_q == HTRANS_IDLE) || hready_i) begin
+        if (flush_req_i) begin
+          addr_q      <= req_addr_i;
+          trans_q     <= HTRANS_NONSEQ;
+          addr_kill_q <= 1'b0;
+        end else begin
+          trans_q     <= HTRANS_IDLE;
+          addr_kill_q <= 1'b0;
+        end
       end else begin
         addr_kill_q <= addr_kill_q || (trans_q == HTRANS_NONSEQ);
-        data_kill_q <= data_kill_q || data_active_q;
       end
     end else begin
       if (push) begin

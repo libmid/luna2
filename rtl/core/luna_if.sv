@@ -21,27 +21,38 @@ module luna_if
     input  logic                  i_hready_i,
     input  logic                  i_hresp_i
 );
+  // NOTE: Annotations for future me
+  // Case 1: Redirect (redirect_valid_i = 1, req_ready = 1, target = X)
+  //   T  : if_id(BR) req_addr(X)     fetch_pc(old) resp_pc(old) Addr(old) Data(old)  -> flush
+  //   T+1: if_id(-)  req_addr(X+4)   fetch_pc(X+4) resp_pc(X)   Addr(X)   Data(kill) -> stall 1
+  //   T+2: if_id(-)  req_addr(X+8)   fetch_pc(X+8) resp_pc(X)   Addr(X+4) Data(X)    -> stall 2
+  //   T+3: if_id(X)  req_addr(X+12)  fetch_pc(X+12) resp_pc(X+4) Addr(X+8) Data(X+4)
   logic   [XLEN-1:0] fetch_pc_q;
   logic   [XLEN-1:0] resp_pc_q;
   if_id_t            if_id_q;
 
   logic              req_valid;
+  logic   [XLEN-1:0] req_addr;
+  logic   [XLEN-1:0] req_addr_next;
   logic              req_ready;
   logic              resp_valid;
   logic   [XLEN-1:0] resp_data;
   logic              resp_err;
   logic              resp_ready;
 
-  assign req_valid  = !redirect_valid_i && !wfi_stall_i;
-  assign resp_ready = !stall_i && !redirect_valid_i;
+  assign req_valid     = !wfi_stall_i;
+  assign req_addr      = redirect_valid_i ? redirect_pc_i : fetch_pc_q;
+  assign req_addr_next = req_addr + 32'd4;
+  assign resp_ready    = !stall_i && !redirect_valid_i;
 
   luna_ahb_if_master u_ahb_if (
       .clk_i       (clk_i),
       .rst_ni      (rst_ni),
       .req_valid_i (req_valid),
-      .req_addr_i  (fetch_pc_q),
+      .req_addr_i  (req_addr),
       .req_ready_o (req_ready),
       .flush_i     (redirect_valid_i),
+      .flush_req_i (redirect_valid_i && !wfi_stall_i),
       .resp_valid_o(resp_valid),
       .resp_data_o (resp_data),
       .resp_err_o  (resp_err),
@@ -64,14 +75,16 @@ module luna_if
       resp_pc_q  <= RESET_PC;
       if_id_q    <= '0;
     end else begin
+      if (req_valid && req_ready) begin
+        fetch_pc_q <= req_addr_next;
+      end else if (redirect_valid_i) begin
+        fetch_pc_q <= redirect_pc_i;
+      end
+
       if (redirect_valid_i) begin
-        fetch_pc_q    <= redirect_pc_i;
         resp_pc_q     <= redirect_pc_i;
         if_id_q.valid <= 1'b0;
       end else begin
-        if (req_valid && req_ready) begin
-          fetch_pc_q <= fetch_pc_q + 32'd4;
-        end
         if (resp_valid && resp_ready) begin
           resp_pc_q <= resp_pc_q + 32'd4;
         end
