@@ -23,29 +23,55 @@ module luna_ahb_if_master
     input  logic                  hready_i,
     input  logic                  hresp_i
 );
+  // NOTE: Annotations for future me
+  // Case 1: Steady state (resp_ready_i = 1)
+  //   T  : Addr(A) Data(-) Fifo(-)        -> Out(-)
+  //   T+1: Addr(B) Data(A) Fifo(-)        -> Out(A) bypass
+  //   T+2: Addr(C) Data(B) Fifo(-)        -> Out(B) bypass
+  //
+  // Case 2: Stall (resp_ready_i = 0)
+  //   T  : Addr(N+1) Data(N)   Fifo(-)
+  //   T+1: Addr(-)   Data(N+1) Fifo(N)
+  //   T+2: Addr(-)   Data(-)   Fifo(N, N+1)
+  //
+  // Case 3: Release from stall (resp_ready_i = 0 -> 1)
+  //   T  : Addr(-)   Data(-) Fifo(N, N+1) -> Out(N)
+  //   T+1: Addr(M)   Data(-) Fifo(N+1)    -> Out(N+1)
+  //   T+2: Addr(M+1) Data(M) Fifo(-)      -> Out(M) bypass
+
   logic       [XLEN-1:0] addr_q;
   ahb_trans_e            trans_q;
   logic                  addr_kill_q;
   logic                  data_active_q;
   logic                  data_kill_q;
 
-  logic       [XLEN-1:0] fifo_data     [0:3];
-  logic                  fifo_err      [0:3];
-  logic       [     1:0] rd_ptr;
-  logic       [     1:0] wr_ptr;
-  logic       [     2:0] fifo_cnt;
+  logic       [XLEN-1:0] fifo_data     [0:1];
+  logic                  fifo_err      [0:1];
+  logic                  rd_ptr;
+  logic                  wr_ptr;
+  logic       [     1:0] fifo_cnt;
 
   logic       [     2:0] total_live;
+  logic                  fifo_empty;
+  logic                  data_ret;
+  logic                  bypass;
   logic                  push;
   logic                  pop;
+  logic                  consumed;
 
-  assign total_live = fifo_cnt
+  assign total_live = {1'b0, fifo_cnt}
                     + {2'b0, (data_active_q && !data_kill_q)}
                     + {2'b0, ((trans_q == HTRANS_NONSEQ) && !addr_kill_q)};
 
-  assign req_ready_o = !flush_i && ((trans_q == HTRANS_IDLE) || hready_i) && (total_live < 3'd4);
-  assign push = !flush_i && hready_i && data_active_q && !data_kill_q;
-  assign pop = !flush_i && (fifo_cnt != 3'd0) && resp_ready_i;
+  assign fifo_empty = (fifo_cnt == 2'd0);
+  assign data_ret = !flush_i && hready_i && data_active_q && !data_kill_q;
+  assign bypass = fifo_empty && data_ret && resp_ready_i;
+  assign push = data_ret && !bypass;
+  assign pop = !flush_i && !fifo_empty && resp_ready_i;
+  assign consumed = pop || bypass;
+
+  assign req_ready_o = !flush_i && ((trans_q == HTRANS_IDLE) || hready_i)
+                     && ((total_live - {2'b0, consumed}) < 3'd2);
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -54,17 +80,17 @@ module luna_ahb_if_master
       addr_kill_q   <= 1'b0;
       data_active_q <= 1'b0;
       data_kill_q   <= 1'b0;
-      rd_ptr        <= 2'd0;
-      wr_ptr        <= 2'd0;
-      fifo_cnt      <= 3'd0;
-      for (int idx = 0; idx < 4; idx++) begin
+      rd_ptr        <= 1'b0;
+      wr_ptr        <= 1'b0;
+      fifo_cnt      <= 2'd0;
+      for (int idx = 0; idx < 2; idx++) begin
         fifo_data[idx] <= '0;
         fifo_err[idx]  <= 1'b0;
       end
     end else if (flush_i) begin
-      rd_ptr   <= 2'd0;
-      wr_ptr   <= 2'd0;
-      fifo_cnt <= 3'd0;
+      rd_ptr   <= 1'b0;
+      wr_ptr   <= 1'b0;
+      fifo_cnt <= 2'd0;
       if (hready_i) begin
         data_active_q <= (trans_q == HTRANS_NONSEQ);
         data_kill_q   <= (trans_q == HTRANS_NONSEQ);
@@ -78,16 +104,16 @@ module luna_ahb_if_master
       if (push) begin
         fifo_data[wr_ptr] <= hrdata_i;
         fifo_err[wr_ptr]  <= hresp_i;
-        wr_ptr            <= wr_ptr + 2'd1;
+        wr_ptr            <= !wr_ptr;
       end
       if (pop) begin
-        rd_ptr <= rd_ptr + 2'd1;
+        rd_ptr <= !rd_ptr;
       end
       unique case ({
         push, pop
       })
-        2'b10:   fifo_cnt <= fifo_cnt + 3'd1;
-        2'b01:   fifo_cnt <= fifo_cnt - 3'd1;
+        2'b10:   fifo_cnt <= fifo_cnt + 2'd1;
+        2'b01:   fifo_cnt <= fifo_cnt - 2'd1;
         default: fifo_cnt <= fifo_cnt;
       endcase
 
@@ -115,8 +141,8 @@ module luna_ahb_if_master
   assign hburst_o     = HBURST_SINGLE;
   assign hprot_o      = HPROT_INSTR;
   assign hwrite_o     = 1'b0;
-  assign resp_valid_o = (fifo_cnt != 3'd0);
-  assign resp_data_o  = fifo_data[rd_ptr];
-  assign resp_err_o   = fifo_err[rd_ptr];
+  assign resp_valid_o = !fifo_empty || data_ret;
+  assign resp_data_o  = fifo_empty ? hrdata_i : fifo_data[rd_ptr];
+  assign resp_err_o   = fifo_empty ? hresp_i : fifo_err[rd_ptr];
   assign idle_o       = (trans_q == HTRANS_IDLE) && !data_active_q;
 endmodule
