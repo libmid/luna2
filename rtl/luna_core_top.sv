@@ -33,6 +33,7 @@ module luna_core_top
     output logic                  illegal_o
 );
   if_id_t                if_id;
+  logic    [   XLEN-1:0] pc_next;
   logic                  stall;
   logic                  redirect_valid;
   logic    [   XLEN-1:0] redirect_pc;
@@ -83,6 +84,7 @@ module luna_core_top
       .redirect_pc_i   (redirect_pc),
       .idle_o          (if_idle),
       .if_id_o         (if_id),
+      .pc_next_o       (pc_next),
       .i_haddr_o       (i_haddr_o),
       .i_htrans_o      (i_htrans_o),
       .i_hsize_o       (i_hsize_o),
@@ -107,6 +109,7 @@ module luna_core_top
 
   luna_id_ex u_id_ex (
       .if_id_i              (if_id),
+      .pc_next_i            (pc_next),
       .rs1_addr_o           (rs1_addr),
       .rs1_data_i           (rs1_data),
       .rs2_addr_o           (rs2_addr),

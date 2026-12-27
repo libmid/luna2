@@ -2,6 +2,7 @@ module luna_id_ex
   import luna_pkg::*;
 (
     input  if_id_t                if_id_i,
+    input  logic    [   XLEN-1:0] pc_next_i,
     output logic    [        3:0] rs1_addr_o,
     input  logic    [   XLEN-1:0] rs1_data_i,
     output logic    [        3:0] rs2_addr_o,
@@ -78,6 +79,7 @@ module luna_id_ex
   logic       [XLEN-1:0] branch_target;
   logic       [     1:0] target_low_raw;
   logic       [     1:0] target_low;
+  logic       [     1:0] lsu_addr_low;
   logic                  branch_misaligned;
 
   luna_decoder u_decoder (
@@ -191,7 +193,8 @@ module luna_id_ex
   assign lsu_req_valid_o = is_lsu && !irq_valid_i;
   assign lsu_req_write_o = mem_write;
   assign lsu_op_o = lsu_op;
-  assign lsu_addr_o = alu_out;
+  assign lsu_addr_low = rs1_data_i[1:0] + imm[1:0];
+  assign lsu_addr_o = {alu_out[XLEN-1:2], lsu_addr_low};
   assign lsu_wdata_o = rs2_data_i;
 
   assign csr_op_o = exec_valid ? dec_csr_op : CSR_NONE;
@@ -203,7 +206,7 @@ module luna_id_ex
     case (wb_sel)
       WB_ALU:  rf_wr_data_o = alu_out;
       WB_LSU:  rf_wr_data_o = lsu_rdata_i;
-      WB_PC4:  rf_wr_data_o = if_id_i.pc + 32'd4;
+      WB_PC4:  rf_wr_data_o = pc_next_i;
       WB_CSR:  rf_wr_data_o = csr_rdata_i;
       default: rf_wr_data_o = '0;
     endcase

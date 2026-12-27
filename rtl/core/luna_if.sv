@@ -11,6 +11,7 @@ module luna_if
     input  logic       [XLEN-1:0] redirect_pc_i,
     output logic                  idle_o,
     output if_id_t                if_id_o,
+    output logic       [XLEN-1:0] pc_next_o,
     output logic       [XLEN-1:0] i_haddr_o,
     output ahb_trans_e            i_htrans_o,
     output logic       [     2:0] i_hsize_o,
@@ -112,6 +113,7 @@ module luna_if
     end
   end
 
+  assign pc_next_o = resp_pc_q;
   assign if_id_o = '{
           valid: if_id_valid_q,
           pc: if_id_pc_q,
