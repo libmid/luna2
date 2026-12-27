@@ -4,12 +4,15 @@
         "dir::../../build/syn/luna_core.v"
     ],
     "CLOCK_PORT": "clk_i",
-    "CLOCK_PERIOD": 20.0,
+    "CLOCK_PERIOD": 50.0,
     "PDK": "gf180mcuD",
     "STD_CELL_LIBRARY": "gf180mcu_fd_sc_mcu7t5v0",
     "VERILOG_DEFINES": [],
     "SYNTH_PARAMETERS": [
         "ENABLE_PERF_CSR=0"
     ],
-    "PL_TARGET_DENSITY_PCT": 50
+    "PL_TARGET_DENSITY_PCT": 50,
+    "EXTRA_EXCLUDED_CELLS": [
+        "gf180mcu_fd_sc_mcu7t5v0__dly*"
+    ]
 }

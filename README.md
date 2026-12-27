@@ -1,9 +1,26 @@
 # Luna2 RV32E Core IP
 
-Luna2 is a low-power and low-area focused RV32E_Zicsr core with AHB5 instruction and data bus interfaces.
+Luna2 is a low-power and low-area focused RV32E_Zicsr core with AHB5 instruction and data bus interfaces written in SystemVerilog.
 
 ![Luna2 Block Diagram](./doc/luna2.svg)
-Note: Really inaccurate diagram without much use. Will fix in future.
+Note: My (obviously) failed attempt at creating a block diagram of the core. Don't use this for reference.
+
+## Benchmarks & Area
+
+| Config | CoreMark/MHz | Synth Area |
+| --- | ---: | ---: |
+| `RV32E` | 0.806 (CPI 1.38) | 13.35 kGE |
+| `RV32EC` *(planned)* | — | — |
+
+*CoreMark compiled with `riscv64-unknown-elf-gcc 14.2.0 -O2` on `bench_soc`.
+
+## Verification
+
+- Full RV32E RISCOF compliance.
+- Cocotb integration tests.
+
+*NOTE: Thorough verification is largely missing, but correctness is assumed through riscof and cocotb integration tests.
+*NOTE 2: Verilator unit tests are outdated (todo: remove them).
 
 ## Development History
 
