@@ -27,18 +27,24 @@ module luna_if
   //   T+1: if_id(-)  req_addr(X+4)   fetch_pc(X+4) resp_pc(X)   Addr(X)   Data(kill) -> stall 1
   //   T+2: if_id(-)  req_addr(X+8)   fetch_pc(X+8) resp_pc(X)   Addr(X+4) Data(X)    -> stall 2
   //   T+3: if_id(X)  req_addr(X+12)  fetch_pc(X+12) resp_pc(X+4) Addr(X+8) Data(X+4)
-  logic   [XLEN-1:0] fetch_pc_q;
-  logic   [XLEN-1:0] resp_pc_q;
-  if_id_t            if_id_q;
+  logic [XLEN-1:0] fetch_pc_q;
+  logic [XLEN-1:0] resp_pc_q;
 
-  logic              req_valid;
-  logic   [XLEN-1:0] req_addr;
-  logic   [XLEN-1:0] req_addr_next;
-  logic              req_ready;
-  logic              resp_valid;
-  logic   [XLEN-1:0] resp_data;
-  logic              resp_err;
-  logic              resp_ready;
+  // Can't clock fields of a packed struct differently
+  // if_id_t is broken into its components and combined at the end
+  logic            if_id_valid_q;
+  logic [XLEN-1:0] if_id_pc_q;
+  logic [XLEN-1:0] if_id_instr_q;
+  logic            if_id_err_q;
+
+  logic            req_valid;
+  logic [XLEN-1:0] req_addr;
+  logic [XLEN-1:0] req_addr_next;
+  logic            req_ready;
+  logic            resp_valid;
+  logic [XLEN-1:0] resp_data;
+  logic            resp_err;
+  logic            resp_ready;
 
   assign req_valid     = !wfi_stall_i;
   assign req_addr      = redirect_valid_i ? redirect_pc_i : fetch_pc_q;
@@ -71,9 +77,9 @@ module luna_if
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      fetch_pc_q <= RESET_PC;
-      resp_pc_q  <= RESET_PC;
-      if_id_q    <= '0;
+      fetch_pc_q    <= RESET_PC;
+      resp_pc_q     <= RESET_PC;
+      if_id_valid_q <= 1'b0;
     end else begin
       if (req_valid && req_ready) begin
         fetch_pc_q <= req_addr_next;
@@ -83,22 +89,33 @@ module luna_if
 
       if (redirect_valid_i) begin
         resp_pc_q     <= redirect_pc_i;
-        if_id_q.valid <= 1'b0;
+        if_id_valid_q <= 1'b0;
       end else begin
         if (resp_valid && resp_ready) begin
           resp_pc_q <= resp_pc_q + 32'd4;
         end
         if (!stall_i) begin
-          if_id_q.valid <= resp_valid;
-          if (resp_valid) begin
-            if_id_q.pc    <= resp_pc_q;
-            if_id_q.instr <= resp_data;
-            if_id_q.err   <= resp_err;
-          end
+          if_id_valid_q <= resp_valid;
         end
       end
     end
   end
 
-  assign if_id_o = if_id_q;
+  always_ff @(posedge clk_i) begin
+    // We only need to hold in case of stall_i (lsu & wfi wtall).
+    // For redirect (redirect_valid_i = 1) and i-bus stall (resp_valid = 0),
+    // we hold for better power gating not correctness.
+    if (!redirect_valid_i && !stall_i && resp_valid) begin
+      if_id_pc_q    <= resp_pc_q;
+      if_id_instr_q <= resp_data;
+      if_id_err_q   <= resp_err;
+    end
+  end
+
+  assign if_id_o = '{
+          valid: if_id_valid_q,
+          pc: if_id_pc_q,
+          instr: if_id_instr_q,
+          err: if_id_err_q
+      };
 endmodule

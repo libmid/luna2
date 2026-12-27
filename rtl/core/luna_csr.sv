@@ -92,6 +92,8 @@ module luna_csr
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
+      // mepc, mtval are always written during trap entry, no need to reset
+      // TODO: reset mcause to a defined value (currently first trap sets macuse)
       mie_q        <= 1'b0;
       mpie_q       <= 1'b0;
       msie_q       <= 1'b0;
@@ -99,17 +101,10 @@ module luna_csr
       meie_q       <= 1'b0;
       mtvec_base_q <= 30'd0;
       mtvec_mode_q <= 1'b0;
-      mscratch_q   <= '0;
-      mepc_q       <= 30'd0;
-      mcause_q     <= '0;
-      mtval_q      <= '0;
     end else begin
       if (trap_valid_i) begin
-        mepc_q   <= trap_pc_i;
-        mcause_q <= trap_cause_i;
-        mtval_q  <= trap_val_i;
-        mpie_q   <= mie_q;
-        mie_q    <= 1'b0;
+        mpie_q <= mie_q;
+        mie_q  <= 1'b0;
       end else if (mret_valid_i) begin
         mie_q  <= mpie_q;
         mpie_q <= 1'b1;
@@ -128,13 +123,25 @@ module luna_csr
             mtvec_base_q <= next_val[31:2];
             mtvec_mode_q <= next_val[0];
           end
-          CSR_MSCRATCH: mscratch_q <= next_val;
-          CSR_MEPC:     mepc_q <= next_val[31:2];
-          CSR_MCAUSE:   mcause_q <= next_val;
-          CSR_MTVAL:    mtval_q <= next_val;
-          default:      ;
+          default: ;
         endcase
       end
+    end
+  end
+
+  always_ff @(posedge clk_i) begin
+    if (trap_valid_i) begin
+      mepc_q   <= trap_pc_i;
+      mcause_q <= trap_cause_i;
+      mtval_q  <= trap_val_i;
+    end else if (!mret_valid_i && csr_write_en) begin
+      case (csr_addr_i)
+        CSR_MSCRATCH: mscratch_q <= next_val;
+        CSR_MEPC:     mepc_q <= next_val[31:2];
+        CSR_MCAUSE:   mcause_q <= next_val;
+        CSR_MTVAL:    mtval_q <= next_val;
+        default:      ;
+      endcase
     end
   end
 

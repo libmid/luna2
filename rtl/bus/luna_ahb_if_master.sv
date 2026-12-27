@@ -81,7 +81,6 @@ module luna_ahb_if_master
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
-      addr_q        <= '0;
       trans_q       <= HTRANS_IDLE;
       addr_kill_q   <= 1'b0;
       data_active_q <= 1'b0;
@@ -89,10 +88,6 @@ module luna_ahb_if_master
       rd_ptr        <= 1'b0;
       wr_ptr        <= 1'b0;
       fifo_cnt      <= 2'd0;
-      for (int idx = 0; idx < 2; idx++) begin
-        fifo_data[idx] <= '0;
-        fifo_err[idx]  <= 1'b0;
-      end
     end else if (flush_i) begin
       rd_ptr   <= 1'b0;
       wr_ptr   <= 1'b0;
@@ -105,7 +100,6 @@ module luna_ahb_if_master
       end
       if ((trans_q == HTRANS_IDLE) || hready_i) begin
         if (flush_req_i) begin
-          addr_q      <= req_addr_i;
           trans_q     <= HTRANS_NONSEQ;
           addr_kill_q <= 1'b0;
         end else begin
@@ -117,9 +111,7 @@ module luna_ahb_if_master
       end
     end else begin
       if (push) begin
-        fifo_data[wr_ptr] <= hrdata_i;
-        fifo_err[wr_ptr]  <= hresp_i;
-        wr_ptr            <= !wr_ptr;
+        wr_ptr <= !wr_ptr;
       end
       if (pop) begin
         rd_ptr <= !rd_ptr;
@@ -139,13 +131,24 @@ module luna_ahb_if_master
 
       if ((trans_q == HTRANS_IDLE) || hready_i) begin
         if (req_valid_i && req_ready_o) begin
-          addr_q      <= req_addr_i;
           trans_q     <= HTRANS_NONSEQ;
           addr_kill_q <= 1'b0;
         end else begin
           trans_q     <= HTRANS_IDLE;
           addr_kill_q <= 1'b0;
         end
+      end
+    end
+  end
+
+  always_ff @(posedge clk_i) begin
+    if (push) begin
+      fifo_data[wr_ptr] <= hrdata_i;
+      fifo_err[wr_ptr]  <= hresp_i;
+    end
+    if ((trans_q == HTRANS_IDLE) || hready_i) begin
+      if (req_valid_i && req_ready_o) begin
+        addr_q <= req_addr_i;
       end
     end
   end

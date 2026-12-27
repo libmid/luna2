@@ -79,6 +79,8 @@ async def run_prog(dut, prog, max_cycles=MAX_CYCLES, on_cycle=None):
         dut.rst_ni.value = 0
         for _ in range(RESET_CYCLES):
             await RisingEdge(dut.clk_i)
+        for idx in range(1, NUM_REGS):
+            dut.u_regfile.regs[idx].value = 0
         dut.rst_ni.value = 1
 
         illegal = False

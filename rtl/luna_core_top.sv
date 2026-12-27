@@ -96,7 +96,6 @@ module luna_core_top
 
   luna_regfile u_regfile (
       .clk_i     (clk_i),
-      .rst_ni    (rst_ni),
       .wr_en_i   (rf_wr_en),
       .wr_addr_i (rf_wr_addr),
       .wr_data_i (rf_wr_data),

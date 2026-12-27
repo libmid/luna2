@@ -93,12 +93,6 @@ module luna_lsu
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       state_q           <= LSU_IDLE;
-      addr_q            <= '0;
-      size_q            <= HSIZE_WORD;
-      write_q           <= 1'b0;
-      wdata_q           <= '0;
-      op_q              <= LSU_NONE;
-      off_q             <= 2'b00;
       resp_misaligned_q <= 1'b0;
     end else begin
       resp_misaligned_q <= 1'b0;
@@ -110,12 +104,6 @@ module luna_lsu
               resp_misaligned_q <= 1'b1;
             end else begin
               state_q <= hready_i ? LSU_DATA : LSU_ADDR;
-              addr_q  <= req_addr_i;
-              size_q  <= req_size;
-              write_q <= req_write_i;
-              wdata_q <= req_wdata_aligned;
-              op_q    <= req_op_i;
-              off_q   <= req_addr_i[1:0];
             end
           end
         end
@@ -131,6 +119,17 @@ module luna_lsu
         end
         default: state_q <= LSU_IDLE;
       endcase
+    end
+  end
+
+  always_ff @(posedge clk_i) begin
+    if (issue_now) begin
+      addr_q  <= req_addr_i;
+      size_q  <= req_size;
+      write_q <= req_write_i;
+      wdata_q <= req_wdata_aligned;
+      op_q    <= req_op_i;
+      off_q   <= req_addr_i[1:0];
     end
   end
 
