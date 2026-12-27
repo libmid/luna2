@@ -133,18 +133,20 @@ package luna_pkg;
   localparam logic [XLEN-1:0] INSTR_MRET = 32'h3020_0073;
   localparam logic [XLEN-1:0] INSTR_WFI = 32'h1050_0073;
 
-  localparam logic [XLEN-1:0] CAUSE_INSTR_MISALIGNED = 32'd0;
-  localparam logic [XLEN-1:0] CAUSE_INSTR_ACCESS_FAULT = 32'd1;
-  localparam logic [XLEN-1:0] CAUSE_ILLEGAL_INSTR = 32'd2;
-  localparam logic [XLEN-1:0] CAUSE_BREAKPOINT = 32'd3;
-  localparam logic [XLEN-1:0] CAUSE_LOAD_MISALIGNED = 32'd4;
-  localparam logic [XLEN-1:0] CAUSE_LOAD_ACCESS_FAULT = 32'd5;
-  localparam logic [XLEN-1:0] CAUSE_STORE_MISALIGNED = 32'd6;
-  localparam logic [XLEN-1:0] CAUSE_STORE_ACCESS_FAULT = 32'd7;
-  localparam logic [XLEN-1:0] CAUSE_ECALL_M = 32'd11;
-  localparam logic [XLEN-1:0] CAUSE_SOFT_IRQ = 32'h8000_0003;
-  localparam logic [XLEN-1:0] CAUSE_TIMER_IRQ = 32'h8000_0007;
-  localparam logic [XLEN-1:0] CAUSE_EXT_IRQ = 32'h8000_000B;
+  localparam int CAUSE_W = 5;
+
+  localparam logic [CAUSE_W-1:0] CAUSE_INSTR_MISALIGNED = 5'd0;
+  localparam logic [CAUSE_W-1:0] CAUSE_INSTR_ACCESS_FAULT = 5'd1;
+  localparam logic [CAUSE_W-1:0] CAUSE_ILLEGAL_INSTR = 5'd2;
+  localparam logic [CAUSE_W-1:0] CAUSE_BREAKPOINT = 5'd3;
+  localparam logic [CAUSE_W-1:0] CAUSE_LOAD_MISALIGNED = 5'd4;
+  localparam logic [CAUSE_W-1:0] CAUSE_LOAD_ACCESS_FAULT = 5'd5;
+  localparam logic [CAUSE_W-1:0] CAUSE_STORE_MISALIGNED = 5'd6;
+  localparam logic [CAUSE_W-1:0] CAUSE_STORE_ACCESS_FAULT = 5'd7;
+  localparam logic [CAUSE_W-1:0] CAUSE_ECALL_M = 5'd11;
+  localparam logic [CAUSE_W-1:0] CAUSE_SOFT_IRQ = {1'b1, 4'd3};
+  localparam logic [CAUSE_W-1:0] CAUSE_TIMER_IRQ = {1'b1, 4'd7};
+  localparam logic [CAUSE_W-1:0] CAUSE_EXT_IRQ = {1'b1, 4'd11};
 
   localparam logic [2:0] HBURST_SINGLE = 3'b000;
   localparam logic [3:0] HPROT_INSTR = 4'b0010;
