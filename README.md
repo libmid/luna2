@@ -20,6 +20,7 @@ Note: My (obviously) failed attempt at creating a block diagram of the core. Don
 - Cocotb integration tests.
 
 *NOTE: Thorough verification is largely missing, but correctness is assumed through riscof and cocotb integration tests.
+
 *NOTE 2: Verilator unit tests are outdated (todo: remove them).
 
 ## Development History
