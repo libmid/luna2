@@ -7,7 +7,7 @@ Note: My (obviously) failed attempt at creating a block diagram of the core. Don
 
 ## Benchmarks & Area
 
-| Config | CoreMark/MHz | Synth Area |
+| Config | CoreMark/MHz | Synth Area (Yosys PrePNR) |
 | --- | ---: | ---: |
 | `RV32E` | 0.806 (CPI 1.38) | 13.35 kGE |
 | `RV32EC` *(planned)* | — | — |
