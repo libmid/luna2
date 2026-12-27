@@ -358,7 +358,7 @@ async def test_csr(dut):
     assert regs[7] == 0x00000035
     assert regs[9] == 0x00001888
     assert regs[10] == 0xFFFFFFFC
-    assert regs[11] == 0xFFFFFFFD
+    assert regs[11] == 0xFFFFFFC1
 
     prog = assemble(
         """

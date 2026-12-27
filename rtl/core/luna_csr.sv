@@ -120,7 +120,7 @@ module luna_csr
             meie_q <= next_val[MIE_MEIE_BIT];
           end
           CSR_MTVEC: begin
-            mtvec_base_q <= next_val[31:2];
+            mtvec_base_q <= next_val[0] ? {next_val[31:6], 4'b0} : next_val[31:2];
             mtvec_mode_q <= next_val[0];
           end
           default: ;
@@ -191,7 +191,7 @@ module luna_csr
   assign irq_cause_o    = ext_irq_pend ? CAUSE_EXT_IRQ : (soft_irq_pend ? CAUSE_SOFT_IRQ : CAUSE_TIMER_IRQ);
 
   assign trap_target_o  = (mtvec_mode_q && trap_cause_i[CAUSE_W-1])
-                        ? {mtvec_base_q + {26'b0, trap_cause_i[CAUSE_W-2:0]}, 2'b00}
+                        ? {mtvec_base_q[29:4], trap_cause_i[CAUSE_W-2:0], 2'b00}
                         : {mtvec_base_q, 2'b00};
   assign mepc_o = {mepc_q, 2'b00};
 endmodule
