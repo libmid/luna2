@@ -24,6 +24,17 @@ module luna_regfile
     end
   end
 
-  assign rs1_data_o = (rs1_addr_i == '0) ? '0 : regs[rs1_addr_i];
-  assign rs2_data_o = (rs2_addr_i == '0) ? '0 : regs[rs2_addr_i];
+  always_comb begin
+    rs1_data_o = '0;
+    rs2_data_o = '0;
+    // HACK: See hack above ^ (this time its a yosys warning)
+    for (int idx = 1; idx < NUM_REGS; idx++) begin
+      if (rs1_addr_i == idx[REG_ADDR_W-1:0]) begin
+        rs1_data_o |= regs[idx];
+      end
+      if (rs2_addr_i == idx[REG_ADDR_W-1:0]) begin
+        rs2_data_o |= regs[idx];
+      end
+    end
+  end
 endmodule
