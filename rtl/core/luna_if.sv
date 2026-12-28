@@ -59,7 +59,6 @@ module luna_if
       .req_addr_i  (req_addr),
       .req_ready_o (req_ready),
       .flush_i     (redirect_valid_i),
-      .flush_req_i (redirect_valid_i && !wfi_stall_i),
       .resp_valid_o(resp_valid),
       .resp_data_o (resp_data),
       .resp_err_o  (resp_err),

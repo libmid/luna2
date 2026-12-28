@@ -8,7 +8,6 @@ module luna_ahb_if_master
     input  logic       [XLEN-1:0] req_addr_i,
     output logic                  req_ready_o,
     input  logic                  flush_i,
-    input  logic                  flush_req_i,
     output logic                  resp_valid_o,
     output logic       [XLEN-1:0] resp_data_o,
     output logic                  resp_err_o,
@@ -77,7 +76,7 @@ module luna_ahb_if_master
   assign consumed = pop || bypass;
 
   assign req_ready_o = ((trans_q == HTRANS_IDLE) || hready_i)
-                     && (flush_i ? flush_req_i : ((total_live - {2'b0, consumed}) < 3'd2));
+                     && (flush_i || ((total_live - {2'b0, consumed}) < 3'd2));
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
@@ -99,13 +98,8 @@ module luna_ahb_if_master
         data_kill_q <= data_kill_q || data_active_q;
       end
       if ((trans_q == HTRANS_IDLE) || hready_i) begin
-        if (flush_req_i) begin
-          trans_q     <= HTRANS_NONSEQ;
-          addr_kill_q <= 1'b0;
-        end else begin
-          trans_q     <= HTRANS_IDLE;
-          addr_kill_q <= 1'b0;
-        end
+        trans_q     <= req_valid_i ? HTRANS_NONSEQ : HTRANS_IDLE;
+        addr_kill_q <= 1'b0;
       end else begin
         addr_kill_q <= addr_kill_q || (trans_q == HTRANS_NONSEQ);
       end
